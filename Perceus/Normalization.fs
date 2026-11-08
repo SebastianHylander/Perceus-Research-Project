@@ -69,17 +69,16 @@ let rec _normalize (expr : Expr) : IExpr statemonad =
 
     | Match (e, patterns) -> 
         sm_frame (
-            inc_counter () >>= 
-            fun id -> _normalize e >>= (
-            fun n -> 
-                List.map (
-                    fun ((c, ids), e) -> sm_frame (
-                        List.map get_fresh_id ids |> sequence >>= (
-                        fun ids -> _normalize e >>= (
-                        fun n -> ret ((c, ids), n)
-                    )))
-                ) patterns |> sequence >>= fun patterns -> ret (ILet(id, n , IMatch(id, patterns), free_vars (IMatch(id, patterns))))
-            )
+            _normalize e >>= fun n ->
+            List.map (
+                fun ((c, ids), e) -> sm_frame (
+                    List.map get_fresh_id ids |> sequence >>= (
+                    fun ids -> _normalize e >>= (
+                    fun n -> ret ((c, ids), n)
+                )))
+            ) patterns |> sequence >>= fun patterns ->
+            bindIfNeeded n >>= fun (id, wrap) ->
+            ret (wrap (IMatch(id, patterns)))
         )
     
     | Let (id, e1, e2) ->
