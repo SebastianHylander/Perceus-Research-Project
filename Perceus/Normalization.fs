@@ -27,22 +27,22 @@ let  free_vars (expr : IExpr) : IId Set = _free_vars expr Set.empty
 
 
 // This function does the normalization described on p 12: Fig. 3 & 4
-let rec normalize (expr : Expr) : IExpr statemonad = 
+let rec _normalize (expr : Expr) : IExpr statemonad = 
     match expr with
     | Var s -> 
         get_id s >>= fun i -> sm_frame (ret (IVar i))
 
     | Lam (id, e) -> 
         sm_frame (
-            get_fresh_id id >>= fun id -> normalize e >>= fun n -> ret (ILam (id, n, free_vars n))
+            get_fresh_id id >>= fun id -> _normalize e >>= fun n -> ret (ILam (id, n, free_vars n))
         )
 
     | App (e1, e2) -> 
         sm_frame (
             inc_counter () >>= 
                 fun id1 -> inc_counter () >>= (
-                fun id2 -> normalize e1 >>= (
-                fun n1 -> normalize e2 >>= (
+                fun id2 -> _normalize e1 >>= (
+                fun n1 -> _normalize e2 >>= (
                 fun n2 -> 
                     ret (ILet(id1, n1, ILet(id2, n2, IApp(IVar(id1), id2), [id1; id2] |> Set.ofList), free_vars n2 |> Set.add id1)))
             ))
@@ -51,7 +51,7 @@ let rec normalize (expr : Expr) : IExpr statemonad =
     | Con (id, expr_lst) -> 
         sm_frame (
             List.init (List.length expr_lst) (fun _ -> inc_counter ()) |> sequence >>= 
-                fun ids -> List.map (fun e -> normalize e) expr_lst |> sequence >>= (
+                fun ids -> List.map (fun e -> _normalize e) expr_lst |> sequence >>= (
                     fun iexpr_lst -> (List.zip ids iexpr_lst |>  List.foldBack (fun (i, e) n -> ILet(i, e, n, free_vars n))) (ICon(id , ids, None)) |> ret
                 )
         )
@@ -59,12 +59,12 @@ let rec normalize (expr : Expr) : IExpr statemonad =
     | Match (e, patterns) -> 
         sm_frame (
             inc_counter () >>= 
-            fun id -> normalize e >>= (
+            fun id -> _normalize e >>= (
             fun n -> 
                 List.map (
                     fun ((c, ids), e) -> sm_frame (
                         List.map get_fresh_id ids |> sequence >>= (
-                        fun ids -> normalize e >>= (
+                        fun ids -> _normalize e >>= (
                         fun n -> ret ((c, ids), n)
                     )))
                 ) patterns |> sequence >>= fun patterns -> ret (ILet(id, n , IMatch(id, patterns), free_vars (IMatch(id, patterns))))
@@ -73,5 +73,10 @@ let rec normalize (expr : Expr) : IExpr statemonad =
     
     | Let (id, e1, e2) ->
         sm_frame (
-            get_fresh_id id >>= fun id -> normalize e1 >>= fun n1 -> normalize e2 >>= fun n2 -> ret (ILet (id, n1, n2, free_vars n2))
+            get_fresh_id id >>= fun id -> _normalize e1 >>= fun n1 -> _normalize e2 >>= fun n2 -> ret (ILet (id, n1, n2, free_vars n2))
         )
+
+let rec normalize (expr : TopExpr) : ITopExpr statemonad =
+    match expr with    
+    | Fun(id, e, t) -> get_fresh_id id >>= fun id -> _normalize e >>= fun ne -> normalize t >>= fun nt -> ret (IFun (id, ne, nt))
+    | Cont e -> _normalize e >>= fun n -> ret (ICont n)

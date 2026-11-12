@@ -49,5 +49,5 @@ let map : Expr =
 let run (SM(f)) = 
     f (State.new_state ())
 
-printfn "%A" (run (normalize e2))
-printfn "%A" (run (normalize e2 >>= fun n2 -> free_vars n2 |> ret))
+printfn "%A" (run (_normalize e2))
+printfn "%A" (run (_normalize e2 >>= fun n2 -> free_vars n2 |> ret))
