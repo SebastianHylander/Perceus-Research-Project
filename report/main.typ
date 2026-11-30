@@ -57,7 +57,7 @@
     expressed concretely, and one sentence on their significance. Avoid citations,
     undefined abbreviations, and figures here; the abstract must stand on its own.
   ],
-  keywords: [first keyword, second keyword, third keyword, fourth keyword],
+  keywords: [perceus, reuse-analysis, functional-programming],
 
 
   // ---- toggles (all default to on) ----

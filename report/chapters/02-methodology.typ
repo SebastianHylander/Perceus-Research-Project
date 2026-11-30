@@ -18,6 +18,7 @@ After the language have been normalized we insert reference counting operations 
 Introduce the data, samples, or inputs of your study, and cite their sources
 @lee2022. When you refer to a figure or table, use a cross-reference so the
 number stays correct if you reorder things: the overall design is summarised in
+/*
 @fig:method-overview.
 
 #figure(
@@ -30,7 +31,7 @@ number stays correct if you reorder things: the overall design is summarised in
     [Schematic overview of the method],
   ),
 ) <fig:method-overview>
-
+*/
 == Procedure
 
 Lay out the steps of your method in order. Short commands and identifiers can be

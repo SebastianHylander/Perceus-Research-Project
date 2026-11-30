@@ -70,8 +70,6 @@ Each instance counts as 1, so "gamma,x" adds one instance of x to the multiset
 
 The global counter can be higher than owned variables, because variables can
 be in borrowed, and will later be dropped by some other code.
-<<<<<<< Updated upstream
-=======
 
 ## Session 3
 
@@ -137,9 +135,6 @@ So it would look like S |- e|R -> r' | R'
 We can add mutual recursion, just go through all top level expressions
 Example traversing a tree
 
-<<<<<<< Updated upstream
->>>>>>> Stashed changes
-=======
 
 
 ## Session 5
@@ -167,4 +162,3 @@ Write our invariants, but not formal theorems, we should be able to informally r
 
 Keep it as short as possible, but they are typically about 20 pages (10-30 is a good range)
 
->>>>>>> Stashed changes

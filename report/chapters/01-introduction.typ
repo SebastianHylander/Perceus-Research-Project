@@ -1,5 +1,14 @@
 = Introduction
 
+
+The paradigm of Functional Programming is widely used due to its concise expressions that can lead to very safe and reliable code, while also providing methods for strong reasoning about the programs made. Over the years many have worked on improving these languages in many ways by introducing better compilers, type inference and memory models, to further optimise these languages while not compromising the guarantees these models and languages can give. 
+Traditionally functional language implementations commonly rely on tracing garbage collectors to reclaim unused memory. An alternative is precise reference counting, where objects can be reclaimed as soon as they are no longer referenced. 
+
+Reinking, Xie, de Moura, and Leijen introduced the precise reference counting algorithm Perceus, allowing for garbage-free programs, where objects are freed the moment they can no longer be referenced. Lorenzen and Leijen later extended Perceus with reuse-analysis. By pairing the dropped object with a new one of similar size, the memory can immediately be reused for allocation. In their paper they mention that the current algorithms for reuse-analysis are missing the garbage-free property that Perceus has. But their new algorithm, while not being garbage-free, introduced the new property of frame-limited analysis, meaning that each function-call will only use a constant overhead of memory for reuse analysis.
+
+
+
+/*
 This is the introduction. Replace this placeholder text with your own, but keep
 the structure as a guide: open with the broad context, narrow to the specific
 problem your thesis addresses, and end with a clear statement of your aims. The
@@ -13,9 +22,10 @@ rendered in black, like the surrounding text, so the printed page stays clean;
 they remain clickable in the PDF. A single citation looks like this
 @garcia2021, and a parenthetical group looks like this
 @smith2020 @mueller2018.
-
+*/
 == Background
 
+/*
 Use level-two headings for the main sections within a chapter, and level-three
 headings for subsections beneath them. Every heading is numbered automatically
 (you can turn numbering off with `heading-numbering: false` in `main.typ`) and
@@ -25,9 +35,25 @@ Body paragraphs are justified with a comfortable line height. Emphasis comes in
 two forms: *bold* for strong emphasis and _italic_ for terms and titles. Inline
 code, such as a variable name like `threshold` or a short command, is set in a
 lightly shaded box.
+*/
+
+#highlight(fill: yellow)[TODO:]
+
+This project is based on the report: "Reference Counting with Frame Limited Reuse" by Lorenzen and Leijen. 
+Their paper describes drop-guided reuse.
+They built their algorithm as an extension of  "Perceus: Garbage Free Reference Counting with Reuse" Reinking, Xie, de Moura, and Leijen
+(papers used) don't repeat all rules from them
 
 == Aims and objectives
+The objective of the project is the development of a minimal functional programming language using
+the reference-counting and the frame-limited reuse-analysis algorithms described by
+Lorenzen and Leijen. 
 
+#quote(block: true)[
+     The goal is to implement (1) the algorithm that translates the minimal functional programming language into an intermediate language that has reference counting with frame-limited reuse, and (2) a backend in the form of an interpreter or a code generator for the intermediate language
+]
+
+/*
 State the central aim of the thesis plainly. It often helps to isolate the core
 hypothesis or research question as a block quote, which this template renders
 with a left rule in italic:
@@ -44,10 +70,14 @@ From that aim, derive a short list of concrete objectives:
 + Describe the data and the method used to address the problem.
 + Present the results and interpret them.
 + Discuss the implications, limitations, and possible extensions.
+*/
 
 == Thesis structure
 
+
+/*
 Close the introduction with a brief road map. The Methodology chapter describes
 the materials and procedure (and shows how figures and tables look — see
 @fig:method-overview and @tab:parameters). The Results chapter reports the
 findings, and the Discussion chapter interprets them and concludes.
+*/
