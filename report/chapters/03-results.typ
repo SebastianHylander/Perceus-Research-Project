@@ -7,6 +7,7 @@ interpretation for the Discussion). Lead with the result, then point to the
 figure or table that supports it. The method that produced these numbers was
 described in the previous chapter (@fig:method-overview).
 */
+/*
 == Primary outcome
 
 Present the main result first. Where a figure carries the message, refer to it
@@ -49,3 +50,4 @@ Report any further results that support or qualify the primary outcome. Note
 patterns the reader should carry into the Discussion, and flag anything
 unexpected. Additional analyses or large tables that would interrupt the flow
 belong in the appendix rather than here.
+*/
