@@ -69,7 +69,8 @@
   [$S VDash e | R, r : n ~> e' | R'$],
   [$r in R'$],
   [$"fresh" r$],
-  [$S VDash "drop" x ; e | R ~> "drop" x ; e' | R'$]
+  [$R'' = R' \\ {r}$],
+  [$S VDash "drop" x ; e | R ~> "drop" x ; e' | R''$]
 )
 
 #let rdrop_reuse = pt(
