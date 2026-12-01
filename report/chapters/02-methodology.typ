@@ -2,19 +2,36 @@
 // title (shown in the List of Figures / Tables). Import it in every chapter
 // that has figures — chapters are `#include`d and do not inherit main.typ's
 // imports.
-#import "@preview/classic-msc-thesis:0.1.0": flex-caption
-
 = Methodology
 
+== Language
+We have defined a small functional language based on the lambda calculus formalized in @perceus. In our F\# implementation we have defined the lambda calculus as an expression type 'Expr' with the following constructors:
+```fsharp
+type Expr =
+  | Var of Id
+  | Lam of Id * Expr
+  | App of Expr * Expr
+  | Let of Id * Expr * Expr
+  | Match of Expr * (Pattern*Expr) list 
+  | Con of C * Expr
+```
+Where 'Id' is a string representing a variable name, 'C' is a string representing a constructor name and 'Pattern' is a pattern matching type.
+
+
 == Normalization
-The normalization of the language is mostly identical that 
+We have chosen to normalize the language before we perform any analysis. This is done to ensure an explicit evaluation order of the language. We perform normalization on any expression 'e' translating it to
+$#sym floor.l e floor.r$
+turning all arguments into variables. The normalization rules were derived from Fig. 3 of @frame_limited_reuse.
+#include "../figures/translation-rules.typ"
+Furthermore the normalization step transforms the previously defined 'Id' type into an integer representing a unique variable name. This is done to ensure that all variables are unique and to avoid any name clashes during the analysis. The normalization process is implemented in the 'normalize' function in our F\# implementation, which takes an expression 'Expr' and returns a normalized expression 'IExpr'.
+INSERT EXAMPLE OF NORMALIZATION HERE
 
 == Reference Counting w. Perceus
 After the language have been normalized we insert reference counting operations using the Perceus algorithm. To easily reason about the implement we defined a deterministic set of syntax-directed rules derived from (Fig. 6 of reuse paper).
 
 == Reuse analysis using Drop Guided reuse
 
-== Interpreter for 
+== Interpreter and heap semantics 
 /*
 == Materials
 

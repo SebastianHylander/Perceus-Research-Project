@@ -25,15 +25,16 @@
   // Title-page logos. By default these are placeholder boxes so the template
   // compiles out of the box. Replace them with your real logo files, both sized
   // to the same height, e.g.:
-  //   logo:           image("figures/university-logo.svg", height: 1.7cm),
+     logo: image("images/itu_logo.jpg", height: 1.7cm),
   //   logo-secondary: image("figures/institute-logo.png",  height: 1.7cm),
   // Set either (or both) to none for a text-only header.
+  /*
   logo: rect(width: 3.6cm, height: 1.7cm, stroke: 0.5pt + luma(160), radius: 2pt)[
     #align(center + horizon)[#text(size: 8pt, fill: luma(130))[University logo]]
   ],
   logo-secondary: rect(width: 3.2cm, height: 1.7cm, stroke: 0.5pt + luma(160), radius: 2pt)[
     #align(center + horizon)[#text(size: 8pt, fill: luma(130))[Institute logo]]
-  ],
+  ],*/
 
   acknowledgments: [
     Use this section to thank the people and institutions that supported your
