@@ -1,5 +1,5 @@
 = Discussion
-
+/*
 Interpret your results here: what do they mean, how do they compare with earlier
 work @jones2019 @garcia2021, and to what extent do they answer the question you
 posed in the introduction? Begin with the main finding, relate it back to your
@@ -27,3 +27,4 @@ on them.
 Close with a short, self-contained summary: restate the problem, your principal
 finding, and why it matters, in a few sentences. The conclusion should leave the
 reader with a clear sense of what the thesis contributes.
+*/
