@@ -96,3 +96,7 @@
   [$Delta | Gamma_i VDash_s e_i ↝ e_i'$],
   [$Delta | Gamma VDash_s "match" x {p_i ↦ e_i} ↝ "match" x {p_i ↦ bold("dup") overline(z)_i; upright("drop") Gamma_i'; e_i'}$]
 )
+
+#align(center, rule-set(svar, svar-dup, scon,slam, slam-d, sapp, sapp-dup, slet,
+slet-d,
+smatch))
