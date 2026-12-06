@@ -93,9 +93,6 @@ let map =
 ```
 Now only the application result is defined as a new variable, since in all other cases the expression was already a variable. For readability, we will do this optimization in all following code examples, but to ensure our implementation matches the rules, our implementation defaults to the explicit normalization described in @fig:normalization.
 
-#highlight(fill: yellow)[TODO:]
-Talk about collecting free vars 
-
 == Reference Counting w. Perceus
 After the language have been normalized the next step is to insert the reference counting operations dup and drop. Reinking et al. introduced the Perceus algorithm to do this. By keeping track of variable ownership, the algorithm can drop a variable as soon as it is no longer used. Given a cycle-free program the resulting output of perceus is garbage-free, where only live references are retained.
 
@@ -182,6 +179,7 @@ It is also worth noting that the returned $R'$ consists of the intersection of a
 
 
 == Interpreter and heap semantics 
+
 /*
 == Materials
 
