@@ -51,47 +51,15 @@ Furthermore the normalization step transforms the previously defined 'Id' type i
 
 During normalization, we have defined a function: `free_vars` to find the variables that an expression uses but does not bind itself. For example, both `f` and `x` are free in the expression `f x`. In `fun x -> f x`, the function binds `x`, so only `f` must be captured from the surrounding scope. We record the free variables of each function body and of the body following `in` in each `let` expression. Perceus uses these sets to determine which variables a function must capture and which owned references must remain available when evaluation reaches a `let` body.
 
-To see normalization working we can apply it to the map function:
-```fs
-let var0 =
-  fun var1 ->
-    fun var2 ->
-      let var13 = var1 in
-      match var13 with
-      | Cons var3 var4 ->
-        let var11 =
-          let var5 = var2 in
-          let var6 = var3 in
-          var5 var6
-        in
-```
-To ensure that new variables are fresh, we alpha-rename all existing variables while doing normalization. For pretty printing in this report, we will keep the names of variables, but our implementation uses the alpha-renamed variables. The following is the same function but with the names from the original function:
-```fs
-let map =
-  fun xs ->
-    fun f ->
-      let var13 = xs in
-      match var13 with
-      | Cons x xx ->
-        let var11 =
-          let var5 = f in
-          let var6 = x in
-          var5 var6
-        in
-        ...
-```
-Instead of directly matching xs, we follow the match rule in @fig:normalization and create var13 = xs which is matched on. And instead of applying f to x we follow the application rule from @fig:normalization and make variables var5 = f and var6 = x, and apply these variables instead. While this does make the code more explicit, this implementation directly follows the rules and ensures that we evaluate in the intended order. 
-To simplify the code examples in this report, we can check if expression we are normalizing is already a variable, and if so skip the variable creation. The code example from above would therefore be:
-```fs
-let map =
-  fun xs ->
-    fun f ->
-      match xs with
-      | Cons x xx ->
-        let var6 = f x in
-      ...
-```
-Now only the application result is defined as a new variable, since in all other cases the expression was already a variable. For readability, we will do this optimization in all following code examples, but to ensure our implementation matches the rules, our implementation defaults to the explicit normalization described in @fig:normalization.
+@fig:map-normalization shows the same excerpt of `map` in three forms. The left panel uses the fresh identifiers assigned during normalization. The middle panel restores the original names so we can follow the match and application rules from @fig:normalization. We bind `xs` to `var13` before matching on it, then bind `f` and `x` to `var5` and `var6` before applying `var5` to `var6`.
+
+#figure(
+  kind: image,
+  include "../figures/map-normalization.typ",
+  caption: [Three views of the normalized `Cons` branch of `map`.],
+) <fig:map-normalization>
+
+The right panel shows the notation we use in subsequent examples. We omit bindings that simply give another name to an existing variable, so we can write `match xs` and `f x` directly. The result of `f x` is named `var11` in the first two panels and `var6` in the shortened version. Our implementation uses the explicit bindings from @fig:normalization by default.
 
 == Reference Counting w. Perceus
 After the language have been normalized the next step is to insert the reference counting operations dup and drop. Reinking et al. introduced the Perceus algorithm to do this. By keeping track of variable ownership, the algorithm can drop a variable as soon as it is no longer used. Given a cycle-free program the resulting output of perceus is garbage-free, where only live references are retained.
