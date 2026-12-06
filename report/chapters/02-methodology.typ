@@ -51,15 +51,20 @@ In our F\# implementation, `normalize` takes a source expression of type `Expr` 
 
 During normalization, we have defined a function: `free_vars` to find the variables that an expression uses but does not bind itself. For example, both `f` and `x` are free in the expression `f x`. In `fun x -> f x`, the function binds `x`, so only `f` must be captured from the surrounding scope. We record the free variables of each function body and of the body following `in` in each `let` expression. Perceus uses these sets to determine which variables a function must capture and which owned references must remain available when evaluation reaches a `let` body.
 
-@fig:map-normalization shows the same excerpt of `map` in three forms. The left panel uses the fresh identifiers assigned during normalization. The middle panel restores the original names so we can follow the match and application rules from @fig:normalization. We bind `xs` to `var13` before matching on it, then bind `f` and `x` to `var5` and `var6` before applying `var5` to `var6`.
+@fig:map-normalization shows the same example of `map` in three forms. The left panel shows the direct output of normalization. To ensure that new variables are fresh, we alpha-rename all existing variables while doing normalization. To pretty print code for this report we can restores the original names, as seen in the middle panel, but our implementation uses the alpha-renamed variables. 
+
+We bind `xs` to `var13` before matching on it, then bind `f` and `x` to `var5` and `var6` before applying `var5` to `var6`.
 
 #figure(
   kind: image,
   include "../figures/map-normalization.typ",
-  caption: [Three views of the normalized `Cons` branch of `map`.],
+  caption: [Three views of beginning of the normalized `Cons` branch of `map`.],
 ) <fig:map-normalization>
 
-The right panel shows the notation we use in subsequent examples. We omit bindings that simply give another name to an existing variable, so we can write `match xs` and `f x` directly. The result of `f x` is named `var11` in the first two panels and `var6` in the shortened version. Our implementation uses the explicit bindings from @fig:normalization by default.
+The right panel simplifies this notation further, by checking if an expression we are normalizing is already a variable, and if so skip the variable creation. Now only the application result is defined as a new variable, since in all other cases the expression was already a variable
+For readability, we will do this optimization in all following code examples, but to ensure our implementation matches the rules, our code defaults to the explicit normalization described in @fig:normalization.
+
+
 
 == Reference Counting w. Perceus
 After the language have been normalized the next step is to insert the reference counting operations dup and drop. Reinking et al. introduced the Perceus algorithm to do this. By keeping track of variable ownership, the algorithm can drop a variable as soon as it is no longer used. Given a cycle-free program the resulting output of perceus is garbage-free, where only live references are retained.
