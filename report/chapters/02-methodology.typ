@@ -65,8 +65,7 @@ let var0 =
           var5 var6
         in
 ```
-
-
+To ensure that new variables are fresh, we alpha-rename all existing variables while doing normalization. For pretty printing in this report, we will keep the names of variables, but our implementation uses the alpha-renamed variables. The following is the same function but with the names from the original function:
 ```fs
 let map =
   fun xs ->
