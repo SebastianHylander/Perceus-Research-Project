@@ -22,7 +22,7 @@ Evaluation is call-by-value. In ```fs App (f, a)```, we evaluate the function `f
 
 A data constructor has a name and an ordered list of fields. For example, ```fs Con ("Nil", [])``` represents an empty list. We evaluate the field expressions from left to right. A `Match` evaluates its input and selects the first branch whose pattern names the resulting constructor. The pattern binds each field of the matched value, in order, to a variable local to that branch. When a branch matches `Nil`, its pattern introduces no new bindings. In either case, the match evaluates the selected branch body and returns its value.
 
-We will write examples in a fsharp inspired syntax, but all examples can be parsed into an Expr type given above. A simple identity function :
+We will write examples in an fsharp inspired syntax, but all examples can be parsed into an Expr type given above. A simple identity function :
 ```fs let id = fun x -> x in id end``` will be parsed as the Expr ```fs Let ("id", Lam ("x", Var "x"), Var "id")```. Similarly to Lorenzen & Leijinn(p.3), we will use a map function to show an example of drop-guided reuse.
 
 ```fs
@@ -48,6 +48,7 @@ After normalization, function arguments, constructor fields, and the input to a 
 )<fig:normalization>
 
 In our F\# implementation, `normalize` takes a source expression of type `Expr` and returns an `IExpr`, our representation of $lambda^(1n)$ expressions. Each binding receives a fresh integer identifier so that later analyses can distinguish bindings with the same source name. `IExpr` also supports the `dup`, `drop`, and `dropru` operations that later passes insert.
+
 
 During normalization, we have defined a function: `free_vars` to find the variables that an expression uses but does not bind itself. For example, both `f` and `x` are free in the expression `f x`. In `fun x -> f x`, the function binds `x`, so only `f` must be captured from the surrounding scope. We record the free variables of each function body and of the body following `in` in each `let` expression. Perceus uses these sets to determine which variables a function must capture and which owned references must remain available when evaluation reaches a `let` body.
 
