@@ -39,7 +39,7 @@ There is no type system in our language, but this function takes a list xs and a
 
 After doing reuse analysis, this map function should be able to reuse the Cons cells while applying the function, instead of allocating a new list, similar to how a mutable implementation would update the existing list.
 
-== Normalization
+== Normalization <sec:normalization>
 We normalize each source expression before inserting reference-counting operations. Normalization makes the source language's evaluation order explicit by introducing let bindings for intermediate results. We write $#sym floor.l e floor.r$ for the normalized form of $e$. The normalization rules were derived from Figure. 3 of @frame_limited_reuse.
 #figure(
   rect[#include "../figures/translation-rules.typ"],
@@ -49,6 +49,21 @@ We normalize each source expression before inserting reference-counting operatio
 Furthermore the normalization step transforms the previously defined 'Id' type into an integer representing a unique variable name. This is done to ensure that all variables are unique and to avoid any name clashes during the analysis. The normalization process is implemented in the 'normalize' function in our F\# implementation, which takes an expression 'Expr' and returns a normalized expression 'IExpr'. An IExpr is simple an extension of Expr with support for dup, drop, and dropru, which will be inserted after normalization. 
 
 To see normalization working we can apply it to the map function:
+```fs
+let var0 =
+  fun var1 ->
+    fun var2 ->
+      let var13 = var1 in
+      match var13 with
+      | Cons var3 var4 ->
+        let var11 =
+          let var5 = var2 in
+          let var6 = var3 in
+          var5 var6
+        in
+```
+
+
 ```fs
 let map =
   fun xs ->
@@ -74,9 +89,10 @@ let map =
         let var6 = f x in
       ...
 ```
-For readability, we will do this optimization in all following code examples, but to ensure our implementation matches the rules, our implementation does the explicit normalization described in @fig:normalization.
+Now only the application result is defined as a new variable, since in all other cases the expression was already a variable. For readability, we will do this optimization in all following code examples, but to ensure our implementation matches the rules, our implementation defaults to the explicit normalization described in @fig:normalization.
 
-
+#highlight(fill: yellow)[TODO:]
+Talk about collecting free vars 
 
 == Reference Counting w. Perceus
 After the language have been normalized the next step is to insert the reference counting operations dup and drop. Reinking et al. introduced the Perceus algorithm to do this. By keeping track of variable ownership, the algorithm can drop a variable as soon as it is no longer used. Given a cycle-free program the resulting output of perceus is garbage-free, where only live references are retained.
@@ -93,6 +109,8 @@ To easily reason about the implementation of $lambda^(1n)$ we defined a determin
   caption: [Syntax-directed rules for $lambda^(1n)$]
 )
 
+
+Running our implementation of Perceus on the normalized map example from @sec:normalization, we can see the added dup and drop operations:  
 ```fs
 let map =
   dup map; fun xs ->
@@ -109,6 +127,13 @@ let map =
 in
 map
 ```
+The first dup added is `dup map`. This occurs because map is recursive. Specifically slet adds map as borrowed var, when evaluating `e1`. Then slam for `fun xs ->` sees that map is not in the owned set and is free in the following lambda, therefore a dup is added.
+Next 2 dups and a drop opertaion is added at the start of the first match case. This is the smatch rule that always dups elements of the matching case, then because `xs` is not used in the case it is dropped. 
+On the same line a dup of `f` is also added. This is added because `f` is both applied to x, and passed in the recursive call.
+The Nil case simply drops `f`, `xs` and `map` following smatch, because none of them are used. 
+Apart from the dup and drop of the `map` function, our result matches the output that Lorenzen & Leijinn (p. 4) got after running Perceus. 
+
+
 
 == Reuse analysis using Drop Guided reuse
 With the dup and drop operations added by the Perceus algorithm, it is now possible to introduce the Drop Guided reuse also introduced by Lorenzen & Leijen. This algorithm makes use of two sets $S, R$. $S$ maps variables to their heap size, if it is known, while $R$ maps reuse tokens to their available heap size.@frame_limited_reuse Drop Guided reuse essentially works by deciding at any given drop, to either leave it as a drop or make it into a dropru making a reuse token of the dropped variable. Lorenzen & Leijen made a set of rules to describe the language that did not fully reflect their implementation of the algorithm. They later discussed some of the choices they had made when implementing the algorithm. Similar to what we did for the Perceus algorithm we took these rules as well as their comments for implementation and defined a deterministic set of rules derived from theirs.
