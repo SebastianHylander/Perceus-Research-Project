@@ -18,6 +18,9 @@ type Expr =
   | Match of Expr * (Pattern * Expr) list
   | Con of C * Expr list
 ```
+Evaluation is call-by-value. In `App (f, a)`, we evaluate the function `f`, then the argument `a`, and finally the function body with its parameter bound to the argument value. Variables are lexically scoped. In `Lam (x, body)`, `x` names the parameter, and free variables in the body refer to bindings in scope where the function was defined. `Let (x, e1, e2)` evaluates `e1` and binds its value to `x` in `e2`. For example, `let x = A in (let x = B in x)` evaluates to `B` because the inner `let` binds the final `x`.
+
+A data constructor has a name and an ordered list of fields. For example, `Con ("Nil", [])` represents an empty list. We evaluate the field expressions from left to right. A `Match` evaluates its input and selects the first branch whose pattern names the resulting constructor. The pattern binds each field of the matched value, in order, to a variable local to that branch. When a branch matches `Nil`, its pattern introduces no new bindings. In either case, the match evaluates the selected branch body and returns its value.
 
 We will write examples in a fsharp inspired syntax, but all examples can be parsed into an Expr type given above. A simple identity function :
 ```fs let id = fun x -> x in id end``` will be parsed as the Expr ```fs Let ("id", Lam ("x", Var "x"), Var "id")```. Similarly to Lorenzen & Leijinn(p.3), we will use a map function to show an example of drop-guided reuse.
@@ -35,9 +38,6 @@ in map end
 There is no type system in our language, but this function takes a list xs and a function f as arguments. As an Expr this is a con() and a lam.  It then matches xs to see if there are elements left in the list, if so it applies f to the first element, and recursively calls xx with the same function.
 
 After doing reuse analysis, this map function should be able to reuse the Cons cells while applying the function, instead of allocating a new list, similar to how a mutable implementation would update the existing list.
-Evaluation is call-by-value. In `App (f, a)`, we evaluate the function `f`, then the argument `a`, and finally the function body with its parameter bound to the argument value. Variables are lexically scoped. In `Lam (x, body)`, `x` names the parameter, and free variables in the body refer to bindings in scope where the function was defined. `Let (x, e1, e2)` evaluates `e1` and binds its value to `x` in `e2`. For example, `let x = A in (let x = B in x)` evaluates to `B` because the inner `let` binds the final `x`.
-
-A data constructor has a name and an ordered list of fields. For example, `Con ("Nil", [])` represents an empty list. We evaluate the field expressions from left to right. A `Match` evaluates its input and selects the first branch whose pattern names the resulting constructor. The pattern binds each field of the matched value, in order, to a variable local to that branch. When a branch matches `Nil`, its pattern introduces no new bindings. In either case, the match evaluates the selected branch body and returns its value.
 
 == Normalization
 We normalize each source expression before inserting reference-counting operations. Normalization makes the source language's evaluation order explicit by introducing let bindings for intermediate results. We write $#sym floor.l e floor.r$ for the normalized form of $e$. The normalization rules were derived from Figure. 3 of @frame_limited_reuse.
