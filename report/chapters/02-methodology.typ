@@ -144,8 +144,14 @@ Furthermore Lorenzen & Leijen mentioned that their implementation depended on th
 
 It is also worth noting that the returned $R'$ consists of the intersection of all $R'_i$ meaning that $"RMATCH"$ returns the reuse variables that is not used by any branch. Another approach that would seem viable would be to let $R'$ be the union of all returned $R'_i$, as in the reuse variables that might not be used. The problem with this approach is that now $R'$ contains reuse variables that might have been used, since it depends on which branch was taken, whereas the intersection approach returns the reuse variables that definitely was not consumed. Lastly drops are added in all branches to drop the reuse variables that are used in other branches to make sure that all reuse variables not in $R'$ are consumed somehow in all branches.
 
+#figure(
+  rect[#include "../figures/rmatch-figure.typ"],
+  caption: [$"RMATCH"$ as seen in the original rules by Lorenzen & Leijen(Top) and the rewritten rule with explicit drops of unused reuse variables(Bottom)]
+)
+
 // should we talk about x:n being added to S? This is the only place we get a size of variables
 
+*$"RLET"$* - The only expression that requires $R$ to be split and shared bewteen two different expression. Here we follow Lorenzen & Leijen's method of letting $e_1$ consume as many reuse variables as possible and passing the rest to $e_2$. This can easily be done due to the invariance of $R$ making sure that whatever is in the returned $R'$ after evaluation $e_1$ will always only contain reuse variables that where in the inital $R$ so we can just evaluate $e_2$ with the remaining reuse variables $R'$. 
 
 
 == Interpreter and heap semantics 
