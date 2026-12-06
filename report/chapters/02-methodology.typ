@@ -5,7 +5,7 @@
 = Methodology
 
 == Language
-Our source language is a small functional language based on the lambda calculus used to present Perceus @perceus. A program is a single expression that evaluates to either a function or a value built with a data constructor. We represent its abstract syntax in F\# with the type `Expr`. Both `Id` and `C` are strings. An `Id` names a variable and a `C` names a data constructor.
+We base the syntax of our source language on $lambda^1$, the linear resource calculus that #cite(<perceus>, form: "prose") introduced to describe Perceus. A program is a single expression that evaluates to either a function or a value built with a data constructor. We represent its abstract syntax in F\# with the type `Expr`. Both `Id` and `C` are strings. An `Id` names a variable and a `C` names a data constructor.
 
 ```fs
 type Pattern = C * Id list
@@ -40,14 +40,14 @@ There is no type system in our language, but this function takes a list `xs` and
 After doing reuse analysis, this map function should be able to reuse the Cons cells while applying the function, instead of allocating a new list, similar to how a mutable implementation would update the existing list.
 
 == Normalization <sec:normalization>
-We normalize each source expression before inserting reference-counting operations. Normalization makes the source language's evaluation order explicit by introducing let bindings for intermediate results. We write $#sym floor.l e floor.r$ for the normalized form of $e$. The normalization rules were derived from Figure. 3 of @frame_limited_reuse.
+#cite(<frame_limited_reuse>, form: "prose") denote the normalized form of $lambda^1$ by $lambda^(1n)$. We translate each source expression into this syntax before inserting reference-counting operations. Normalization makes the source language's evaluation order explicit by introducing `let` bindings for intermediate results. We write $floor.l e floor.r$ for the normalized form of $e$ and use the translation rules from Figure 3 of their paper.
 After normalization, function arguments, constructor fields, and the input to a `match` are all variables. If one of these positions originally contains a compound expression, a `let` binding gives its result a name. The reference-counting analysis can then track uses of that result through its variable.
 #figure(
   rect[#include "../figures/translation-rules.typ"],
-  caption: [Normalization of language by Lorenzen & Leijen]
+  caption: [Translation from $lambda^1$ to $lambda^(1n)$ following Lorenzen and Leijen.]
 )<fig:normalization>
 
-Furthermore the normalization step transforms the previously defined 'Id' type into an integer representing a unique variable name. This is done to ensure that all variables are unique and to avoid any name clashes during the analysis. The normalization process is implemented in the 'normalize' function in our F\# implementation, which takes an expression 'Expr' and returns a normalized expression 'IExpr'. An IExpr is simple an extension of Expr with support for dup, drop, and dropru, which will be inserted after normalization. 
+In our F\# implementation, `normalize` takes a source expression of type `Expr` and returns an `IExpr`, our representation of $lambda^(1n)$ expressions. Each binding receives a fresh integer identifier so that later analyses can distinguish bindings with the same source name. `IExpr` also supports the `dup`, `drop`, and `dropru` operations that later passes insert.
 
 During normalization, we have defined a function: `free_vars` to find the variables that an expression uses but does not bind itself. For example, both `f` and `x` are free in the expression `f x`. In `fun x -> f x`, the function binds `x`, so only `f` must be captured from the surrounding scope. We record the free variables of each function body and of the body following `in` in each `let` expression. Perceus uses these sets to determine which variables a function must capture and which owned references must remain available when evaluation reaches a `let` body.
 
