@@ -14,6 +14,8 @@ type Value =
 type HeapEntry = {
     rc: int
     value: Value
+    // A fresh dconru token reserves the old constructor's location for C_r.
+    reuseTarget: Loc option
 }
 
 type Heap = Map<Loc, HeapEntry>
@@ -24,13 +26,8 @@ type State = {
 }
 
 // ----- HELPER FUNCTIONS -----
-let alloc (value: Value) (state: State): Loc * State =
+let private allocEntry (entry: HeapEntry) (state: State): Loc * State =
     let loc = state.nextLoc
-
-    let entry = {
-        rc = 1
-        value = value
-    }
 
     let state' = {
         state with
@@ -39,6 +36,9 @@ let alloc (value: Value) (state: State): Loc * State =
     }
 
     loc, state'
+
+let alloc value state =
+    allocEntry { rc = 1; value = value; reuseTarget = None } state
 
 let dupLoc loc state =
     // Updates reference count for given entry location
@@ -72,37 +72,33 @@ let rec dropLoc loc state =
             // Drop all the fields in the constructor
             fields |> List.fold (fun st childLoc -> dropLoc childLoc st) state'
 
-// Implements dropru, dlamru and dconru; returns a fresh heap location containing the token.
 let dropReuseLoc (loc: Loc) (state: State): Loc * State =
     let entry = state.heap[loc]
+    let unitValue = VCon ("()", [])
+    let tokenLoc, withToken =
+        match entry.value with
+        | _ when entry.rc > 1 -> // dropru
+            alloc unitValue state
+        | VClosure _ -> // dlamru
+            alloc unitValue state
+        | VCon (c, fields) -> // dconru
+            let placeholders, state' = fields |> List.mapFold (fun st _ -> alloc unitValue st) state
+            let target = defaultArg entry.reuseTarget loc
+            allocEntry { rc = 1; value = VCon (c, placeholders); reuseTarget = Some target } state'
+    // Drop the input's reference and, when unique, the references it owned.
+    tokenLoc, dropLoc loc withToken
 
-    if entry.rc <= 0 then
-        failwith $"Reference count for location {loc} is already zero."
-    
-    elif entry.rc > 1 then
-        // dropru: decrement the shared object and create a unit token
-        alloc (VCon ("()", [])) (dropLoc loc state)
-    
-    else
-        // rc = 1, Remove the unique object and create its replacement token.
-        let state' = { state with heap = Map.remove loc state.heap }
-        let tokenLoc, tokenState, references = 
-            match entry.value with
-            // dropru for dlamru: A unit token replaces the unique closure.
-            | VClosure (_,_,closureEnv) ->
-                let token, st = alloc (VCon ("()", [])) state'
-                token, st, closureEnv |> Map.values |> Seq.toList
-
-            // dropru for dconru: One fresh unit placeholder per field
-            | VCon (c, fields) ->
-                let placeholders, st = fields |> List.fold (fun (acc, st) _ -> 
-                    let unitLoc, st' = alloc (VCon ("()", [])) st
-                    unitLoc :: acc, st') ([], state')
-                let token, st' = alloc (VCon (c, List.rev placeholders)) st
-                token, st', fields
-        
-        let finalState = references |> List.fold (fun st childLoc -> dropLoc childLoc st) tokenState
-        tokenLoc, finalState
+let private allocWithReuse tokenLoc c fields state =
+    let token = state.heap[tokenLoc]
+    let value = VCon (c, fields)
+    match token.reuseTarget, token.value with
+    | Some target, VCon (_, placeholders) when token.rc = 1 && List.length placeholders = List.length fields ->
+        let state' = dropLoc tokenLoc state
+        let entry = { rc = 1; value = value; reuseTarget = None }
+        target, { state' with heap = Map.add target entry state'.heap }
+    | None, VCon ("()", []) | Some _, VCon _ ->
+        alloc value (dropLoc tokenLoc state)
+    | _ -> invalidOp $"Expected a reuse token at location {tokenLoc}."
 
 // ----- EVALUATION -----
 [<TailCall>]
@@ -119,7 +115,9 @@ let rec evalc (env: Env) (state: State) (expr: IExpr) (cont: Loc * State -> Loc 
     
     | ICon (c, xs, ru) ->
         let fields = xs |> List.map (fun x -> env[x])
-        alloc (VCon (c, fields)) state |> cont
+        match ru with
+        | None -> alloc (VCon (c, fields)) state |> cont
+        | Some r -> allocWithReuse env[r] c fields state |> cont
 
     | IApp (f, y) ->
 
