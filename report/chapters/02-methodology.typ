@@ -25,7 +25,7 @@ turning all arguments into variables. The normalization rules were derived from 
 #figure(
   rect[#include "../figures/translation-rules.typ"],
   caption: [Normalization of language by Lorenzen & Leijen]
-)
+)<fig:normalization>
 
 Furthermore the normalization step transforms the previously defined 'Id' type into an integer representing a unique variable name. This is done to ensure that all variables are unique and to avoid any name clashes during the analysis. The normalization process is implemented in the 'normalize' function in our F\# implementation, which takes an expression 'Expr' and returns a normalized expression 'IExpr'.
 INSERT EXAMPLE OF NORMALIZATION HERE
@@ -52,7 +52,7 @@ With the dup and drop operations added by the Perceus algorithm, it is now possi
 #figure(
   rect[#include "../figures/reuse-rules.typ"],
   caption: [Deterministic derivation rules for drop guided reuse],
-)
+)<fig:reuse-rules>
 
 /*
 In our rules we decided to change how $R$ is used and handled. Instead of forcing $R$ to be $emptyset$ in the $"RVAR", "RCON"$ and $"RLAM"$, these rules, as well as the others, will return a new $R'$ consisting of the reuse variables that where not used in the evaluation. To do this we also moved $R$ from being part of the premise of the rules to be an explicit part of the output of the derivation. 
@@ -65,13 +65,25 @@ To make sure that these rules are still frame limited we maintain the following 
 === Rewriting Drop Guided Reuse
 The rules by Lorenzen & Leijinn relies heavily on their rule $"RDROPR"$ which essentially drops a reuse variable if the expression can be evaluated without the reuse variable present. This is ambigous as the placements of these drops can be anywhere in the evaluation as long as all reuse variables are dropped before a leaf. We have made a new set of rules, like we did for the perceus rules, that are deterministic and reflect more directly the choices we made, as well as choices Lorenzen & Leijinn made in their implementation.
 
-The most important difference is the way $R$ is handled. In Lorenzen & Leijinn's paper they mention that ideally a $"drop"$ should only be made into a $"dropru"$ if there is an actual opportunity for reuse to occur. In their implementation they handle this by statefully passing all possible reuse tokens, checking if they are used and only keep the ones that were consumed. To be more explicit with this check, we decided to move $R$ from the right-hand side of the judgement to the left-hand part in order to make $R$ an explicit part of the output of a given evaluation. We also changed the rules so that they now return any reuse variables that was never used. This is especially interesting in $"RVAR", "RCON"$ and $"RLAM"$ where $R$ was initally expected to be empty, whereas $R$ is simply returned with our rules.
+The most important difference is the way $R$ is handled. In Lorenzen & Leijinn's paper they mention that ideally a $"drop"$ should only be made into a $"dropru"$ if there is an actual opportunity for reuse to occur. In their implementation they handle this by statefully passing all possible reuse tokens, checking if they are used and only keeping the ones that were consumed. To be more explicit with this check, we decided to move $R$ from the left-hand side of the judgement to the right-hand part in order to make $R$ an explicit part of the output of a given evaluation. We also changed the rules so that any unused reuse variable is returned, instead of forcing all reuse variables to be consumed. This is especially interesting in $"RVAR", "RCON"$ and $"RLAM"$ where $R$ was initally expected to be empty, whereas $R$ is simply returned with our rules.
 
 The new representation of reuse variables allows us to explicitly make the check of whether a $"drop"$ should be made into a $"dropru"$ by simply checking if the reuse token made at the step still exists in $R'$ which consists of all the reuse variables that were never used.
 
-To make sure that these rules are still frame limited we maintain the following invariance that for all judgements $S \u{22A9} e | R ~> e' | R'$ we have $R' subset.eq R$. This ensures that a reuse variable can never be propagated further back than its origin. This is especially important in $"RMATCH"$ as it allows us to drop all the unused reuse variables immediatly when entering a given branch, as well as $"RLET"$ as it allows us to pass $R'$ directly into the next evaluation of $e_2$ since $R'$ only consists of reuse variables that was already part of $R$ and have not been used by $e_1$. 
+To make sure that these rules are still frame limited we maintain the invariance that for all judgements $S \u{22A9} e | R ~> e' | R'$ we have $R' subset.eq R$. This ensures that a reuse variable can never be propagated further back than its origin. This is especially important in $"RMATCH"$ as it allows us to drop all the unused reuse variables immediatly when entering a given branch, as well as $"RLET"$ as it allows us to pass $R'$ directly into the next evaluation of $e_2$ since $R'$ only consists of reuse variables that was already part of $R$ and have not been used by $e_1$. 
 
 Furthermore Lorenzen & Leijinn mentioned that their implementation depended on the runtime evaluation to recognize $"drop r; C" overline("x")$ as a reuse opportunity. We have decided to assign a reuse token to a constructor if there exists a reuse variable mapping to a fitting heap size, as seen in $"RCON-REUSE"$.
+
+=== Calification and discussion of Reuse rules
+\
+*From $"drop"$ to $"dropru"$* - When the derivation encounters a $"drop"$ there are three different rules that will determine whether to rewrite to a $"dropru"$, $"RDROP"_1, "RDROP"_2$ and $"RDROP-REUSE"$. If the size of the dropped variable $x$ is unknown and thus not in $S$, then $"RDROP"_1$ will not change the $"drop"$. If on the other hand the size of $x$ is known a fresh reuse variable $r$ is made and added to the evaluation of the contiuation. Then depending on whether $r$ is present in the returned $R'$, either $"RDROP"_2$ or $"RDROP-REUSE"$ will be used. If $r$ is in $R'$ then it means that the reuse variable was never consumed and $"RDROP"_2$ will keep the $"drop"$ as it is, if on the other hand $"r"$ is not in $R'$ it means that it was consumed and there is a reuse opportunity in which case $"RDROP-REUSE"$ will transform the $"drop"$ into a $"dropru"$.
+
+*$"RMATCH"$* - A very important rule that recieved quite a rework in our new ruleset is $"RMATCH"$. In the original paper any path $e_i$ must be derived successfully with $R$. In their ruleset this is done simple as for any branch the unused reuse variables will simply be dropped eventually using their $"RDROPR"$ rule. Our rule does the same, but $"RMATCH"$ will explicitly insert the drops for all the unused reuse variables for a given branch. 
+
+It is also worth noting that the returned $R'$ consists of the intersection of all $R'_i$ meaning that $"RMATCH"$ returns the reuse variables that is not used by any branch. Another approach that would seem viable would be to let $R'$ be the union of all returned $R'_i$, as in the reuse variables that might not be used. The problem with this approach is that now $R'$ contains reuse variables that might have been used, since it depends on which branch was taken, whereas the intersection approach returns the reuse variables that definitely was not consumed. Lastly drops are added in all branches to drop the reuse variables that are used in other branches to make sure that all reuse variables not in $R'$ are consumed somehow in all branches.
+
+// should we talk about x:n being added to S? This is the only place we get a size of variables
+
+
 
 == Interpreter and heap semantics 
 /*
