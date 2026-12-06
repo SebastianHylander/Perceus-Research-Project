@@ -1,4 +1,17 @@
 = Discussion
++ Limitations of implementation
+ - Limitations of the source language itself
+ - Limitations of known sizes of variables and potential ways to gather more sizes
+ - Cycles (repeat some of the points made earlier)
++ Differences and improvements of our implementation
+ - Explicit reuse instead of drop r; Cons #overline[x]
+ - In their paper they mentioned that they wanted to be able to guarantee reuse on compile-time, we got this by assigning reuse tokens to Cons.
+ - Topfunctions maybe?
++ Future work
+ - Compile to low level language
+
+Our work goes through the process of building a simple language based around the work of Lorenzen & Leijen, following their algorithm with only minor changes and interpretations. The simplicity of the source language does of course make it inconvinient to use. 
+
 /*
 Interpret your results here: what do they mean, how do they compare with earlier
 work @jones2019 @garcia2021, and to what extent do they answer the question you
