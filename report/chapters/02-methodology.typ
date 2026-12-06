@@ -6,7 +6,7 @@
 
 == Language
 We have defined a small functional language based on the lambda calculus formalized in @perceus. In our F\# implementation we have defined the lambda calculus as an expression type 'Expr' with the following constructors:
-```fsharp
+```fs
 type Expr =
   | Var of Id
   | Lam of Id * Expr
@@ -17,6 +17,22 @@ type Expr =
 ```
 Where 'Id' is a string representing a variable name, 'C' is a string representing a constructor name and 'Pattern' is a pattern matching type.
 
+We will write examples in a fsharp inspired syntax, but all examples can be parsed into an Expr type given above. A simple identity function :
+```fs let id = fun x -> x in id end``` will be parsed as the Expr ```fs Let ("id", Lam ("x", Var "x"), Var "id")```. Similarly to Lorenzen & Leijinn(p.3), we will use a map function to show an example of drop-guided reuse.
+
+```fs
+let map = fun xs -> fun f ->
+    match(xs) {
+        Cons(x,xx) {
+            Cons (f x, map xx f)
+        }
+        Nil() -> Nil()
+    }
+in map end
+```
+There is no type system in our language, but this function takes a list xs and a function f as arguments. As an Expr this is a con() and a lam.  It then matches xs to see if there are elements left in the list, if so it applies f to the first element, and recursively calls xx with the same function.
+
+After doing reuse analysis, this map function should be able to reuse the Cons cells while applying the function, instead of allocating a new list, similar to how a mutable implementation would update the existing list.
 
 == Normalization
 We have chosen to normalize the language before we perform any analysis. This is done to ensure an explicit evaluation order of the language. We perform normalization on any expression 'e' translating it to
@@ -27,8 +43,37 @@ turning all arguments into variables. The normalization rules were derived from 
   caption: [Normalization of language by Lorenzen & Leijen]
 )<fig:normalization>
 
-Furthermore the normalization step transforms the previously defined 'Id' type into an integer representing a unique variable name. This is done to ensure that all variables are unique and to avoid any name clashes during the analysis. The normalization process is implemented in the 'normalize' function in our F\# implementation, which takes an expression 'Expr' and returns a normalized expression 'IExpr'.
-INSERT EXAMPLE OF NORMALIZATION HERE
+Furthermore the normalization step transforms the previously defined 'Id' type into an integer representing a unique variable name. This is done to ensure that all variables are unique and to avoid any name clashes during the analysis. The normalization process is implemented in the 'normalize' function in our F\# implementation, which takes an expression 'Expr' and returns a normalized expression 'IExpr'. An IExpr is simple an extension of Expr with support for dup, drop, and dropru, which will be inserted after normalization. 
+
+To see normalization working we can apply it to the map function:
+```fs
+let map =
+  fun xs ->
+    fun f ->
+      let var13 = xs in
+      match var13 with
+      | Cons x xx ->
+        let var11 =
+          let var5 = f in
+          let var6 = x in
+          var5 var6
+        in
+        ...
+```
+Instead of directly matching xs, we follow the match rule in @fig:normalization and create var13 = xs which is matched on. And instead of applying f to x we follow the application rule from @fig:normalization and make variables var5 = f and var6 = x, and apply these variables instead. While this does make the code more explicit, this implementation directly follows the rules and ensures that we evaluate in the intended order. 
+To simplify the code examples in this report, we can check if expression we are normalizing is already a variable, and if so skip the variable creation. The code example from above would therefore be:
+```fs
+let map =
+  fun xs ->
+    fun f ->
+      match xs with
+      | Cons x xx ->
+        let var6 = f x in
+      ...
+```
+For readability, we will do this optimization in all following code examples, but to ensure our implementation matches the rules, our implementation does the explicit normalization described in @fig:normalization.
+
+
 
 == Reference Counting w. Perceus
 After the language have been normalized the next step is to insert the reference counting operations dup and drop. Reinking et al. introduced the Perceus algorithm to do this. By keeping track of variable ownership, the algorithm can drop a variable as soon as it is no longer used. Given a cycle-free program the resulting output of perceus is garbage-free, where only live references are retained.
@@ -45,7 +90,22 @@ To easily reason about the implementation of $lambda^(1n)$ we defined a determin
   caption: [Syntax-directed rules for $lambda^(1n)$]
 )
 
-
+```fs
+let map =
+  dup map; fun xs ->
+    fun f ->
+      match xs with
+      | Cons x xx ->
+        dup xx; dup x; drop xs; let var6 = (dup f; f) x in
+        let var7 =
+          let var5 = map xx in
+          var5 f
+        in
+        Cons(var6, var7)
+      | Nil -> drop f; drop xs; drop map; Nil
+in
+map
+```
 
 == Reuse analysis using Drop Guided reuse
 With the dup and drop operations added by the Perceus algorithm, it is now possible to introduce the Drop Guided reuse also introduced by Lorenzen & Leijinn. This algorithm makes use of two sets $S, R$. $S$ maps variables to their heap size, if it is known, while $R$ maps reuse tokens to their available heap size.@frame_limited_reuse Drop Guided reuse essentially works by deciding at any given drop, to either leave it as a drop or make it into a dropru making a reuse token of the dropped variable. Lorenzen & Leijinn made a set of rules to describe the language that did not fully reflect their implementation of the algorithm. They later discussed some of the choices they had made when implementing the algorithm. Similar to what we did for the Perceus algorithm we took these rules as well as their comments for implementation and defined a deterministic set of rules derived from theirs.
