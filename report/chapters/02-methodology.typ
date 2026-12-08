@@ -114,8 +114,8 @@ To easily reason about the implementation of $lambda^(1n)$ we defined a determin
 
 == Implementation
 Since the rules in @fig:syntax-directed-perceus are syntax-directed, we were able to apply each rule directly in our implementation and annotate them with their formal specification.  
-We implement perceus as a recursive function taking an IExpr and a context, and returning the modified IExpr. As a simple example we can see the SAPP-DUP implementation:
-```fs
+We implement Perceus as a recursive function taking an IExpr and a context, and returning the modified IExpr. As a simple example we can see the SAPP-DUP implementation:
+```ml
 let rec perceus (e : IExpr) (ctx : Context) : IExpr = 
     match e with
     ...
@@ -143,7 +143,7 @@ let map =
 in
 map
 ```
-The first dup added is `dup map`. This occurs because map is recursive. Specifically $"SLET"$ adds map as borrowed var, when evaluating `e1`. Then slam for `fun xs ->` sees that map is not in the owned set and is free in the following lambda, therefore a dup is added.
+The first dup added is `dup map`. This occurs because map is recursive. Specifically $"SLET"$ adds map as borrowed var, when evaluating `e1`. Then $"SLAM"$ for `fun xs ->` sees that map is not in the owned set and is free in the following lambda, therefore a dup is added.
 Next 2 dups and a drop opertaion is added at the start of the first match case. This is the $"SMATCH"$ rule that always dups elements of the matching case, then because `xs` is not used in the case it is dropped. 
 On the same line a dup of `f` is also added. This is added because `f` is both applied to x, and passed in the recursive call.
 The Nil case simply drops `f`, `xs` and `map` following $"SMATCH"$, because none of them are used. 
@@ -152,7 +152,7 @@ Apart from the dup and drop of the `map` function, our result matches the output
 
 
 = Reuse analysis using drop-guided reuse
-With the dup and drop operations added by the Perceus algorithm, it is now possible to introduce the drop-guided reuse also introduced by Lorenzen & Leijen. This algorithm makes use of two sets $S, R$. $S$ maps variables to their heap size, if it is known, while $R$ maps reuse tokens to their available heap size.@frame_limited_reuse drop-guided reuse essentially works by deciding at any given drop, to either leave it as a drop or make it into a dropru making a reuse token of the dropped variable. Lorenzen & Leijen made a set of rules to describe the language that did not fully reflect their implementation of the algorithm. They later discussed some of the choices they had made when implementing the algorithm. Similar to what we did for the Perceus algorithm we took these rules as well as their comments for implementation and defined a deterministic set of rules derived from theirs.
+With the dup and drop operations added by the Perceus algorithm, it is now possible to introduce the drop-guided reuse also introduced by Lorenzen & Leijen. This algorithm makes use of two sets $S, R$. $S$ maps variables to their heap size, if it is known, while $R$ maps reuse tokens to their available heap size.@frame_limited_reuse drop-guided reuse essentially works by deciding at any given drop, to either leave it as a drop or make it into a dropru making a reuse token of the dropped variable. Lorenzen & Leijen made a set of rules (Figure 7. of Lorenzen & Leijen) to describe the language that did not fully reflect their implementation of the algorithm. They later discussed some of the choices they had made when implementing the algorithm. Similar to what we did for the Perceus algorithm we took these rules as well as their comments for implementation and defined a deterministic set of rules derived from theirs.
 #figure(
   rect[#include "../figures/reuse-rules.typ"],
   caption: [Deterministic derivation rules for drop-guided reuse],
@@ -167,7 +167,7 @@ To make sure that these rules are still frame limited we maintain the following 
 
 // Alternate structure for describing out rules
 == Rewriting drop-guided reuse
-The rules by Lorenzen & Leijen relies heavily on their rule $"RDROPR"$ which essentially drops a reuse variable if the expression can be evaluated without the reuse variable present. This is ambigous as the placements of these drops can be anywhere in the evaluation as long as all reuse variables are dropped before a leaf. We have made a new set of rules, like we did for the perceus rules, that are deterministic and reflect more directly the choices we made, as well as choices Lorenzen & Leijen made in their implementation.
+The rules by Lorenzen & Leijen relies heavily on their rule $"RDROPR"$ which essentially drops a reuse variable if the expression can be evaluated without the reuse variable present. This is ambiguous as the placements of these drops can be anywhere in the evaluation as long as all reuse variables are dropped before a leaf. We have made a new set of rules, like we did for the Perceus rules, that are deterministic and reflect more directly the choices we made, as well as choices Lorenzen & Leijen made in their implementation.
 
 The most important difference is the way $R$ is handled. In Lorenzen & Leijen's paper they mention that ideally a $"drop"$ should only be made into a $"dropru"$ if there is an actual opportunity for reuse to occur. In their implementation they handle this by statefully passing all possible reuse tokens, checking if they are used and only keeping the ones that were consumed. To be more explicit with this check, we decided to move $R$ from the left-hand side of the judgement to the right-hand part in order to make $R$ an explicit part of the output of a given evaluation. We also changed the rules so that any unused reuse variable is returned, instead of forcing all reuse variables to be consumed. This is especially interesting in $"RVAR", "RCON"$ and $"RLAM"$ where $R$ was initally expected to be empty, whereas $R$ is simply returned with our rules.
 
@@ -177,7 +177,7 @@ To make sure that these rules are still frame limited we maintain the invariance
 
 Furthermore Lorenzen & Leijen mentioned that their implementation depended on the runtime evaluation to recognize $"drop r; C" overline("x")$ as a reuse opportunity. We have decided to assign a reuse token to a constructor if there exists a reuse variable mapping to a fitting heap size, as seen in $"RCON-REUSE"$.
 
-== Calification and discussion of reuse rules
+== Clarification and discussion of reuse rules
 \
 *From $"drop"$ to $"dropru"$* - When the derivation encounters a $"drop"$ there are three different rules that will determine whether to rewrite to a $"dropru"$, $"RDROP"_1, "RDROP"_2$ and $"RDROP-REUSE"$. If the size of the dropped variable $x$ is unknown and thus not in $S$, then $"RDROP"_1$ will not change the $"drop"$. If on the other hand the size of $x$ is known a fresh reuse variable $r$ is made and added to the evaluation of the contiuation. Then depending on whether $r$ is present in the returned $R'$, either $"RDROP"_2$ or $"RDROP-REUSE"$ will be used. If $r$ is in $R'$ then it means that the reuse variable was never consumed and $"RDROP"_2$ will keep the $"drop"$ as it is, if on the other hand $"r"$ is not in $R'$ it means that it was consumed and there is a reuse opportunity in which case $"RDROP-REUSE"$ will transform the $"drop"$ into a $"dropru"$.
 
