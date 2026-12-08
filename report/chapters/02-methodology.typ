@@ -195,7 +195,7 @@ It is also worth noting that the returned $R'$ consists of the intersection of a
 *$"RLET"$* - The only expression that requires $R$ to be split and shared bewteen two different expression. Here we follow Lorenzen & Leijen's method of letting $e_1$ consume as many reuse variables as possible and passing the rest to $e_2$. This can easily be done due to the invariance of $R$ making sure that whatever is in the returned $R'$ after evaluation $e_1$ will always only contain reuse variables that where in the inital $R$ so we can just evaluate $e_2$ with the remaining reuse variables $R'$. 
 
 == Implementation
-Like when implementing Perceus, our rules in @fig:reuse-rules are deterministic and are simple to implement in F\#. As an example of this we show the implementation of the rule $"DROP"_1$, $"DROP"_2$ and $"RDROP-REUSE"$.
+Like when implementing Perceus, our rules in @fig:reuse-rules are deterministic and simple to implement in F\#. As an example of this we show the implementation of the $"DROP"_1$, $"DROP"_2$ and $"RDROP-REUSE"$ rules.
 ```fs
 let rec reuse (s: Map<IId, int>) (e : IExpr) (r: Map<IId, int>)
                                         : (IExpr * Map<IId, int>) statemonad = 
@@ -213,7 +213,7 @@ let rec reuse (s: Map<IId, int>) (e : IExpr) (r: Map<IId, int>)
                 ret ( DropRu(x, r_key, e'), r')
     ...
 ```
-The function takes a `s` a Map from `IId` to `int` corresponding to $S$, it takes an `IExpr` `e` which is the expression being evaluated and it takes `r` which is a Map from `IId` to `int` which corresponds to $R$. When evaluating a `Drop` we first check if we know the size of `x`, which happens if x is in `s`. If the size is not known we recursively evaluate `e'` and keep the `Drop` as defined by $"RDROP"_1$. If on the other hand x's heap size is known a fresh reuse variable `r_key` is made and `e'` is evaluated with `r_key` added to the potential reuse variables `r`. After the recursive call we check if `r_key` is in the returned `r'` keeping the `Drop` if it is defined by $"RDROP"_2$ and otherwise transforming the `Drop` to a `DropRu` if `r_key` had been consumed, defined by $"RDROP-REUSE"$. The implementation makes use of a statemonad, which is keeping a global counter used for making fresh reuse variables throughout the reuse analysis. 
+The function takes a `s` a Map from `IId` to `int` corresponding to $S$, it takes an `IExpr` `e` which is the expression being evaluated and it takes `r` which is a Map from `IId` to `int` corresponding to $R$. When evaluating a `Drop` we first check if we know the size of `x`, which happens if x is in `s`. If the size is not known we recursively evaluate `e'` and keep the `Drop` as defined by $"RDROP"_1$. If on the other hand x's heap size is known a fresh reuse variable `r_key` is made and `e'` is evaluated with `r_key` added to the potential reuse variables `r`. After the recursive call we check if `r_key` is in the returned `r'` keeping the `Drop` if it is defined by $"RDROP"_2$ and otherwise transforming the `Drop` to a `DropRu` if `r_key` had been consumed, defined by $"RDROP-REUSE"$. The implementation makes use of a state monad, which is keeping a global counter used for making fresh reuse variables throughout the reuse analysis. 
 
 == Result of running drop-guided reuse
 
