@@ -216,7 +216,15 @@ The first reuse can happen in the `Cons` branch. The algorithm finds that `xs` m
 The second reuse happens when `xs` matches a `Nil`. Because the branch returns a `Nil`, `xs` can also be reused in this case. 
 Map can now avoid make new cells, and simply reuse the existing ones while mapping over the list.
 
-= Interpreter and heap semantics 
+== Interpreter and heap semantics
+
+In @fig:heap-semantics, $sans(upright(H)) med | med e$ pairs the heap with the current expression. A heap entry $x scripts(↦)^n v$ gives the value $v$ stored at $x$ and its reference count $n$.
+
+#figure(
+  kind: image,
+  rect(inset: (x: 5pt, top: 7pt, bottom: 5pt))[#include "../figures/heap-semantics.typ"],
+  caption: [Reference-counted heap semantics for $lambda^(1n)$, from Figure 5 of #cite(<frame_limited_reuse>, form: "prose").],
+) <fig:heap-semantics>
 
 /*
 == Materials
