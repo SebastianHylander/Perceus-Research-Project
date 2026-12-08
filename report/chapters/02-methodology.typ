@@ -5,7 +5,7 @@
 = Methodology
 
 == Language
-We base the syntax of our source language on $lambda^1$, the linear resource calculus that #cite(<perceus>, form: "prose") introduced to describe Perceus. A program is a single expression that evaluates to either a function or a value built with a data constructor. We represent its abstract syntax in F\# with the type `Expr`. Both `Id` and `C` are strings. An `Id` names a variable and a `C` names a data constructor.
+We base the syntax of our source language on $lambda^1$, the linear resource calculus that #cite(<perceus>, form: "prose") introduced to describe Perceus. A program is a single expression that evaluates to either a function or a value built with a data constructor. We represent its abstract syntax in F\# with the type `Expr`. Both `Id` and `C` are type synonyms for `string`. An `Id` names a variable and a `C` names a data constructor.
 
 ```fs
 type Pattern = C * Id list
@@ -22,7 +22,7 @@ Evaluation is call-by-value. In ```fs App (f, a)```, we evaluate the function `f
 
 A data constructor has a name and an ordered list of fields. For example, ```fs Con ("Nil", [])``` represents an empty list. We evaluate the field expressions from left to right. A `Match` evaluates its input and selects the first branch whose pattern names the resulting constructor. The pattern binds each field of the matched value, in order, to a variable local to that branch. When a branch matches `Nil`, its pattern introduces no new bindings. In either case, the match evaluates the selected branch body and returns its value.
 
-We will write examples in an fsharp inspired syntax, but all examples can be parsed into an Expr type given above. A simple identity function :
+We will write examples in an F\# inspired syntax, but all examples can be parsed into an Expr type given above. A simple identity function :
 ```fs let id = fun x -> x in id end``` will be parsed as the Expr ```fs Let ("id", Lam ("x", Var "x"), Var "id")```. Similarly to Lorenzen & Leijinn(p.3), we will use a map function to show an example of drop-guided reuse.
 
 ```fs
@@ -44,11 +44,10 @@ After doing reuse analysis, this map function should be able to reuse the Cons c
 After normalization, function arguments, constructor fields, and the input to a `match` are all variables. If one of these positions originally contains a compound expression, a `let` binding gives its result a name. The reference-counting analysis can then track uses of that result through its variable.
 #figure(
   rect[#include "../figures/translation-rules.typ"],
-  caption: [Translation from $lambda^1$ to $lambda^(1n)$ following Lorenzen and Leijen.]
+  caption: [Translation from $lambda^1$ to $lambda^(1n)$ following Lorenzen and Leijen. ]
 )<fig:normalization>
 
-In our F\# implementation, `normalize` takes a source expression of type `Expr` and returns an `IExpr`, our representation of $lambda^(1n)$ expressions. Each binding receives a fresh integer identifier so that later analyses can distinguish bindings with the same source name. `IExpr` also supports the `dup`, `drop`, and `dropru` operations that later passes insert.
-
+We implemented this normalization $floor.l e floor.r$ as a function `normalize` in F\#. `normalize` takes a source expression of type `Expr` and returns an `IExpr`, our representation of $lambda^(1n)$ expressions. Each binding receives a fresh integer identifier so that later analyses can distinguish bindings with the same source name. `IExpr` also supports the `dup`, `drop`, and `dropru` operations that later passes insert.
 
 During normalization, we have defined a function: `free_vars` to find the variables that an expression uses but does not bind itself. For example, both `f` and `x` are free in the expression `f x`. In `fun x -> f x`, the function binds `x`, so only `f` must be captured from the surrounding scope. We record the free variables of each function body and of the body following `in` in each `let` expression. Perceus uses these sets to determine which variables a function must capture and which owned references must remain available when evaluation reaches a `let` body.
 
@@ -62,9 +61,7 @@ We bind `xs` to `var13` before matching on it, then bind `f` and `x` to `var5` a
   caption: [Three views of beginning of the normalized `Cons` branch of `map`.],
 ) <fig:map-normalization>
 
-The right panel simplifies this notation further, by checking if an expression we are normalizing is already a variable, and if so skip the variable creation. Now only the application result is defined as a new variable, since in all other cases the expression was already a variable
-For readability, we will do this optimization in all following code examples, but to ensure our implementation matches the rules, our code defaults to the explicit normalization described in @fig:normalization.
-
+From the examples in Lorenzen & Leijens paper, and the purpose of the normalization, we gathered that when the normalization wraps a variable in a new let-binding, this binding is redundant as it simply renames the variable. We have decided to ignore such redunant bindings in the examples throughout the paper for simplicity, as seen on the right panel. However to ensure that our implementation fully matches the normalization, our code defaults to the explicit normalization described in @fig:normalization, and this simplification is only for the purpose of examples.
 
 
 == Reference Counting w. Perceus
