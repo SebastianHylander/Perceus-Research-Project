@@ -44,7 +44,7 @@ After doing reuse analysis, this map function should be able to reuse the Cons c
 After normalization, function arguments, constructor fields, and the input to a `match` are all variables. If one of these positions originally contains a compound expression, a `let` binding gives its result a name. The reference-counting analysis can then track uses of that result through its variable.
 #figure(
   rect[#include "../figures/translation-rules.typ"],
-  caption: [Translation from $lambda^1$ to $lambda^(1n)$ following Lorenzen and Leijen. ]
+  caption: [Translation from $lambda^1$ to $lambda^(1n)$ by Lorenzen and Leijen. ]
 )<fig:normalization>
 
 Our function `normalize` implements the translation from $e$ to $floor.l e floor.r$ following the normalization rules from @fig:normalization. `normalize` takes a source expression of type `Expr` and returns an `IExpr`, our representation of the normalized syntax of #cite(<frame_limited_reuse>, form: "prose") shown in @fig:normalized-syntax. Each binding receives a fresh integer identifier so that later analyses can distinguish bindings with the same source name. Normalization adds the annotation $overline(z)$ to each lambda. The reference-counting and reuse passes later introduce `dup`, `drop`, and `dropru` which are marked with grey as they are not exposed to users of the language.
