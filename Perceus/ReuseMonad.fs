@@ -1,14 +1,12 @@
 module ReuseMonad
 open Lang
 
-type Sizes = Map<IId, int>
 
 type ReuseState = {
     counter: int;
-    s : Sizes;
 }
 
-let new_state () = { counter = -1; s = Map.empty }
+let new_state () = { counter = -1 }
 
 let inc_counter s = s.counter, {s with counter = s.counter - 1}
 
@@ -34,10 +32,6 @@ let inc_counter_monad () =
     SM (fun m ->
         inc_counter m
     )
-
-let get_s () = SM( fun state -> state.s, state ) 
-
-let set_s new_s = SM( fun state -> (), {state with s = new_s} ) 
 
 let ret x = SM (fun m -> x, m)
 let (>>=) a f = bind a f
