@@ -5,7 +5,17 @@
 = Methodology
 
 == Language
-We base the syntax of our source language on $lambda^1$, the linear resource calculus that #cite(<perceus>, form: "prose") introduced to describe Perceus. A program is a single expression that evaluates to either a function or a value built with a data constructor. We represent its abstract syntax in F\# with the type `Expr`. Both `Id` and `C` are type synonyms for `string`. An `Id` names a variable and a `C` names a data constructor.
+We base the syntax of our source language on $lambda^1$, the linear resource calculus that #cite(<perceus>, form: "prose") introduced to describe Perceus. A program is a single expression. @fig:source-language denotes the grammar for expressions $e$, values $v$, and patterns $p$. An overline denotes a sequence. For example, $C thin overline(v)$ is a constructor with a sequence of field values, and $C thin overline(x)$ is a pattern that names those fields.
+
+#figure(
+  kind: image,
+  rect[#include "../figures/source-language.typ"],
+  caption: [Syntax of $lambda^1$, from Figure 2 of #cite(<frame_limited_reuse>, form: "prose").],
+) <fig:source-language>
+
+In an application $e_1 thin e_2$, the first expression denotes the function and the second its argument. A lambda $lambda x. thin e$ binds its parameter $x$ in the body $e$. A $"let" space x = e_1 space "in" space e_2$ expression introduces a name $x$ for $e_1$ that can be used in $e_2$. Variables are lexically scoped. For example, in $"let" space x = A space "in" space ("let" space x = B space "in" space x)$, the final $x$ refers to the inner binding.
+
+We represent the source language in F\# with the type `Expr`. Both `Id` and `C` are type synonyms for `string`. An `Id` names a variable and a `C` names a data constructor.
 
 ```fs
 type Pattern = C * Id list
@@ -18,9 +28,8 @@ type Expr =
   | Match of Expr * (Pattern * Expr) list
   | Con of C * Expr list
 ```
-Evaluation is call-by-value. In ```fs App (f, a)```, we evaluate the function `f`, then the argument `a`, and finally the function body with its parameter bound to the argument value. Variables are lexically scoped. In ```fs Lam (x, body)```, `x` names the parameter, and free variables in the body refer to bindings in scope where the function was defined. ```fs Let (x, e1, e2)``` evaluates `e1` and binds its value to `x` in `e2`. For example, ```fs let x = A in (let x = B in x)``` evaluates to `B` because the inner `let` binds the final `x`.
 
-A data constructor has a name and an ordered list of fields. For example, ```fs Con ("Nil", [])``` represents an empty list. We evaluate the field expressions from left to right. A `Match` evaluates its input and selects the first branch whose pattern names the resulting constructor. The pattern binds each field of the matched value, in order, to a variable local to that branch. When a branch matches `Nil`, its pattern introduces no new bindings. In either case, the match evaluates the selected branch body and returns its value.
+A data constructor has a name and an ordered list of fields. For example, ```fs Con ("Nil", [])``` represents an empty list. The grammar writes a constructed value as $C thin overline(v)$. Our `Con` accepts an expression for each field, so a field can contain an application such as `f x` in the `map` example below. A `Match` consists of an input expression and a list of branches. Each branch pairs a pattern with a body. The pattern introduces one variable per field, in order, and these variables are local to the branch body. Since `Nil` has no fields, its pattern introduces no bindings.
 
 We will write examples in an F\# inspired syntax, but all examples can be parsed into an Expr type given above. A simple identity function :
 ```fs let id = fun x -> x in id end``` will be parsed as the Expr ```fs Let ("id", Lam ("x", Var "x"), Var "id")```. Similarly to Lorenzen & Leijinn(p.3), we will use a map function to show an example of drop-guided reuse.
