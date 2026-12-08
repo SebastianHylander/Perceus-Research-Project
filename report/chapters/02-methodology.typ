@@ -171,6 +171,27 @@ It is also worth noting that the returned $R'$ consists of the intersection of a
 
 *$"RLET"$* - The only expression that requires $R$ to be split and shared bewteen two different expression. Here we follow Lorenzen & Leijen's method of letting $e_1$ consume as many reuse variables as possible and passing the rest to $e_2$. This can easily be done due to the invariance of $R$ making sure that whatever is in the returned $R'$ after evaluation $e_1$ will always only contain reuse variables that where in the inital $R$ so we can just evaluate $e_2$ with the remaining reuse variables $R'$. 
 
+Applying drop-guided reuse to the map example we get the following output:
+```fs
+let map =
+  dup map; fun xs ->
+    fun f ->
+      match xs with
+      | Cons x xx ->
+        dup xx; dup x; ru1 <- dropru xs; let var6 = (dup f; f) x in
+        let var7 =
+          let var5 = map xx in
+          var5 f
+        in
+        Cons@ru1(var6, var7)
+      | Nil -> drop f; ru2 <- dropru xs; drop map; Nil@ru2
+in
+map
+```
+Two reuse-tokens are created, and we print these as `ru1 <- dropru x` where dropru drops `x` and creates the reuse token `ru1`. 
+The first reuse can happen in the `Cons` branch. The algorithm finds that `xs` matched a `Cons` with 2 values, giving it a size of 2. Later a new `Cons` of size 2 is created, so `xs` may be reused. The reuse-token `ru1` is therefore created and when later allocating a new `Cons`, if `ru1` is not null, it will be used instead of creating a cell. 
+The second reuse happens when `xs` matches a `Nil`. Because the branch returns a `Nil`, `xs` can also be reused in this case. 
+Map can now avoid make new cells, and simply reuse the existing ones while mapping over the list.
 
 == Interpreter and heap semantics 
 
