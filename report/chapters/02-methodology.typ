@@ -47,7 +47,7 @@ After normalization, function arguments, constructor fields, and the input to a 
   caption: [Translation from $lambda^1$ to $lambda^(1n)$ following Lorenzen and Leijen. ]
 )<fig:normalization>
 
-We implemented this normalization $floor.l e floor.r$ as a function `normalize` in F\#. `normalize` takes a source expression of type `Expr` and returns an `IExpr`, our representation of the normalized syntax of #cite(<frame_limited_reuse>, form: "prose") shown in @fig:normalized-syntax. Each binding receives a fresh integer identifier so that later analyses can distinguish bindings with the same source name. Normalization adds the annotation $overline(z)$ to each lambda. The reference-counting and reuse passes later introduce `dup`, `drop`, and `dropru` which are marked with grey as they are not exposed to users of the language.
+Our function `normalize` implements the translation from $e$ to $floor.l e floor.r$ following the normalization rules from @fig:normalization. `normalize` takes a source expression of type `Expr` and returns an `IExpr`, our representation of the normalized syntax of #cite(<frame_limited_reuse>, form: "prose") shown in @fig:normalized-syntax. Each binding receives a fresh integer identifier so that later analyses can distinguish bindings with the same source name. Normalization adds the annotation $overline(z)$ to each lambda. The reference-counting and reuse passes later introduce `dup`, `drop`, and `dropru` which are marked with grey as they are not exposed to users of the language.
 
 #figure(
   kind: image,
@@ -59,7 +59,7 @@ The last line of @fig:normalized-syntax defines the lambda annotation as $overli
 
 For `let x = e1 in e2`, normalization also records the free variables of `e2`. Perceus uses this set to decide which owned references it must keep for `e2` while evaluating `e1`. For example, in `let y = f x in Pair(x, y)`, the body still needs `x` to build the pair. If we own `x` on entry, Perceus reserves that reference for the body and treats `x` as borrowed in `f x`.
 
-In our definition of `IExpr` below, the final field of `ILam` stores the free variables of the function body, and the final field of `ILet` stores the free variables of `e2`.
+In our definition of `IExpr` below, the final field of `ILam` stores the free variables of the function body, and the final field of `ILet` stores the free variables of `e2`. Now IId is a type synonym for `int` while `IC` remains a type synonym for `string`.
 
 ```fs
 type IExpr =
