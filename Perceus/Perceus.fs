@@ -19,53 +19,55 @@ let get_borrowed c = c.borrowed
 
 let rec perceus (e : IExpr) (ctx : Context) : IExpr = 
     match e with    
-    | IVar x when owned_size ctx = 1 && is_owned x ctx -> IVar x // svar
-    | IVar x when is_empty_owned ctx && is_borrowed x ctx -> Dup (x, IVar x) // svar-dup
+    | IVar x when owned_size ctx = 1 && is_owned x ctx -> IVar x // SVAR
+    | IVar x when is_empty_owned ctx && is_borrowed x ctx -> Dup (x, IVar x) // SVAR-DUP
     | IVar _ -> failwith "forbidden: IVar"
     
-    | ICon(t, list, ru) -> // scon
+    | ICon(t, list, ru) -> // SCON
         let ys = // multiset difference
             List.foldBack (fun id (l, s) -> 
             if Set.contains id s then 
                 l, Set.remove id s
             else 
                 id :: l, s
-            ) list ([], get_owned ctx) |> fst // TODO: Is it okay to ignore unmatched owned things
+            ) list ([], get_owned ctx) |> fst
         List.fold (fun acc e -> Dup(e, acc)) (ICon(t, list, ru)) ys
 
-    | ILam(x, e, free) when Set.contains x free -> // slam
+    | ILam(x, e, free) when Set.contains x free -> // SLAM
         let ys = Set.remove x free
         let d1 = Set.difference ys (get_owned ctx)
+        assert Set.isSubset d1  (get_borrowed ctx) // From invariant that fv(𝑒) ⊆ Δ ∪ Γ
         Set.fold (fun acc x' -> Dup (x', acc)) (ILam(x, perceus e {borrowed = Set.empty; owned = Set.add x ys}, ys)) d1
 
-    | ILam(x, e, free)  -> // slam-d
+    | ILam(x, e, free)  -> // SLAM-D
         let ys = Set.remove x free
         let d1 = Set.difference ys (get_owned ctx)
+        assert Set.isSubset d1  (get_borrowed ctx)
         Set.fold (fun acc x' -> Dup (x', acc)) (ILam(x, Drop(x, perceus e {borrowed = Set.empty; owned = ys}), ys)) d1
 
-    | IApp(e, x) when is_owned x ctx -> // sapp
+    | IApp(e, x) when is_owned x ctx -> // SAPP
         let e' = perceus e {borrowed = Set.add x (get_borrowed ctx); owned = Set.remove x (get_owned ctx)}
         IApp(e', x) 
 
-    | IApp(e, x) when is_borrowed x ctx -> // sapp-dup
+    | IApp(e, x) when is_borrowed x ctx -> // SAPP-DUP
         let e' = perceus e ctx
         Dup(x, IApp(e', x)) 
 
     | IApp _ -> failwith "forbidden: IApp"
 
-    | ILet(x, e1, e2, free) when Set.contains x free -> // slet (with fv(e2) = free)
+    | ILet(x, e1, e2, free) when Set.contains x free -> // SLET (with fv(e2) = free)
         let gamma2 = Set.intersect (get_owned ctx) free
         let e1' = perceus e1 {borrowed = Set.union (get_borrowed ctx) gamma2; owned = Set.difference (get_owned ctx) gamma2}
         let e2' = perceus e2 {borrowed =  get_borrowed ctx; owned = Set.add x gamma2}
         ILet(x, e1', e2', Set.remove x free)
 
-    | ILet(x, e1, e2, free)  -> // slet-d 
+    | ILet(x, e1, e2, free)  -> // SLET-D
         let gamma2 = Set.intersect (get_owned ctx) free
         let e1' = perceus e1 {borrowed = Set.union (get_borrowed ctx) gamma2; owned = Set.difference (get_owned ctx) gamma2}
         let e2' = perceus e2 {borrowed =  get_borrowed ctx; owned = gamma2}
         ILet(x, e1', Drop(x, e2'), free)
 
-    | IMatch(x, l) -> // smatch ( TODO: Should x not be removed from the owned context? )
+    | IMatch(x, l) -> // SMATCH
         let l' = 
             List.foldBack (fun  (p, e) acc -> 
                 let _, z = p
