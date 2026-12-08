@@ -47,9 +47,17 @@ After normalization, function arguments, constructor fields, and the input to a 
   caption: [Translation from $lambda^1$ to $lambda^(1n)$ following Lorenzen and Leijen. ]
 )<fig:normalization>
 
-We implemented this normalization $floor.l e floor.r$ as a function `normalize` in F\#. `normalize` takes a source expression of type `Expr` and returns an `IExpr`, our representation of $lambda^(1n)$ expressions. Each binding receives a fresh integer identifier so that later analyses can distinguish bindings with the same source name. `IExpr` also supports the `dup`, `drop`, and `dropru` operations that later passes insert.
+We implemented this normalization $floor.l e floor.r$ as a function `normalize` in F\#. `normalize` takes a source expression of type `Expr` and returns an `IExpr`, the normalized syntax is taken from #cite(<frame_limited_reuse>, form: "prose") seen in @fig:normalized-syntax. Each binding receives a fresh integer identifier so that later analyses can distinguish bindings with the same source name. Normalization adds the annotation $overline(z)$ to each lambda. The reference-counting and reuse passes later introduce `dup`, `drop`, and `dropru`.
 
-During normalization, we have defined a function: `free_vars` to find the variables that an expression uses but does not bind itself. For example, both `f` and `x` are free in the expression `f x`. In `fun x -> f x`, the function binds `x`, so only `f` must be captured from the surrounding scope. We record the free variables of each function body and of the body following `in` in each `let` expression. Perceus uses these sets to determine which variables a function must capture and which owned references must remain available when evaluation reaches a `let` body.
+#figure(
+  kind: image,
+  rect[#include "../figures/normalized-syntax.typ"],
+  caption: [The normalized linear resource calculus $lambda^(1n)$, from Figure 4 of #cite(<frame_limited_reuse>, form: "prose").],
+) <fig:normalized-syntax>
+
+The last line of @fig:normalized-syntax defines the lambda annotation as $overline(z) = upright("fv")(e)$. Our function `free_vars` computes this set by finding the variables that the body $e$ uses from its surrounding scope. For example, in `fun x -> f x`, both `f` and `x` are free in the body `f x`, so normalization records both. The function receives `x` as its argument, so Perceus removes `x` from the set of variables to capture. The closure captures only `f`. If the parameter is absent from the body's free variables, Perceus inserts a `drop` for it at function entry.
+
+For `let x = e1 in e2`, normalization also records the free variables of `e2`. Perceus uses this set to decide which owned references it must keep for `e2` while evaluating `e1`. For example, in `let y = f x in Pair(x, y)`, the body still needs `x` to build the pair. If we own `x` on entry, Perceus reserves that reference for the body and treats `x` as borrowed in `f x`.
 
 @fig:map-normalization shows the same example of `map` in three forms. The left panel shows the direct output of normalization. To ensure that new variables are fresh, we alpha-rename all existing variables while doing normalization. For pretty printing code for this report we can restores the original names, as seen in the middle panel, but our implementation uses the alpha-renamed variables. 
 

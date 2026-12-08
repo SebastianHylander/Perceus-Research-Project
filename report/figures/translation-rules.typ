@@ -1,6 +1,5 @@
 // Include with #include "translation-rules.typ".
-#figure(
-  kind: image,
+#block(
   {
     set align(left)
     set grid(
