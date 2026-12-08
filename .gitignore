@@ -59,3 +59,5 @@ nunit-*.xml
 
 # Extra
 .vscode
+
+report/*.pdf
