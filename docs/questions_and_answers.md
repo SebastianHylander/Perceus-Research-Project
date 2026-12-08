@@ -102,10 +102,6 @@ delta and gamma can be implemented as reader monads
 
 ## Session 4
 
-# Supervision - reuse
-
-## Questions
-
 ### The rules for reuse never remove variables from R, should the Con not do this?
 
 Answer: We should add this rule
@@ -139,11 +135,11 @@ Example traversing a tree
 
 ## Session 5
 
-## RCON-REUSE, should we make an explicit @r, or just recogninze drop r; cons as they do in the paper.
+### RCON-REUSE, should we make an explicit @r, or just recogninze drop r; cons as they do in the paper.
 
 Add en explicit @r, so our implementation follows the rules as much as possible
 
-## Report, how many pages, what format 
+### Report, how many pages, what format 
 
 At least have:
 Intro, 
@@ -161,4 +157,29 @@ Meaningful conclusion (something we added/learned new rules, what we had to figu
 Write our invariants, but not formal theorems, we should be able to informally reason about it 
 
 Keep it as short as possible, but they are typically about 20 pages (10-30 is a good range)
+
+
+## Session 6
+
+### Normalization looks better if we avoid making lets on existing variables, is this okay to do
+They say: "normalized linear resource calculus 𝜆1n where all arguments are now variables", but this should still hold.
+
+
+Answer: We just need to ensure whether they assume that it is of the form normalized, or the result of the specific normalization. Because without "redundant" let bindings it is still of the normalized form.
+It should be okay to ignore the redundant let bindings, just make it clear in the report.
+
+
+
+### Is it correct to say that we have added compile time support for checking if reuse happens?
+From the conclusion of "Reference Counting with Frame Limited Reuse": "Also, we are interested in language support to guarantee that reuse is happening at compile time". Because we have explicit handling of reuse vars is this not what we are doing?
+
+Answer: They mean language support, so that programmers can say they need to have reuse for a specific function (The authors later worked on this)
+
+
+
+### Can our discussion part hint at our thesis?
+fx hint that we would like to compile this to another language that can run, like c.
+
+
+Answer: This does make sense, what is the plan to continue
 

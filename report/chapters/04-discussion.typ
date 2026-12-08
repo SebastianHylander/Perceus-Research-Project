@@ -1,4 +1,35 @@
 = Discussion
+== Evaluation and Limitations
+Our work goes through the process of building a simple language based around the work of Lorenzen & Leijen, following their algorithm with only minor changes and interpretations. The simplicity of the source language does of course make it inconvinient to use.  
+
+Even though we followed the process and steps by Lorenzen and Leijen closely we did make a few deviations from their paper, either due to somewhat ambigous or descriptions, or because we thought of potential improvements.
+
+First we decided to store free variables of a let-bindings $e_2$ in the let-binding to simplify some checks when implementing perceus, we decided to assign reuse-tokens to Cons instead of depending on the interpreter to recognize potential reuse oppertunities. We also introduced top-level functions to allow for recursion. While these changes are not exactly corresponding to Lorenzen and Leijens definitions we believe they are all valid improvements to make the implementation nicer. 
+
+A big limitation to our implementation is the way we get the head size of variables when making reuse analysis, as it is currently only through $"match"$ we log the size of a variable. Lorenzen and Leijen also mentioned this as a limitation in their implementation and noted that more methods of determining these heap sizes could be added to increase the chance of reuse. 
+
+== Future work
+In the future, we would like to expand this algorithm to work for a more complex language. 
+
+It would also be beneficial to look into more advanced systems to determine heap-size of variables potentially by using a type checker. 
+
+== Conclusion
+This project was about implementing a language based around the Reference-counting alogrithm Perceus,@perceus with the improvements, changes and the extension of drop-guided reuse introduces by Lorenzen and Leijen.@frame_limited_reuse We followed the tranformations from the input language $lambda^1$ through a normalization step to the output language $lambda^(1n)$, which then recieved $"dup"$ and $"drop"$ -operations by the perceus algorithm, and lastly got a reuse analysis using the drop-guided reuse algorithm introduced by Lorenzen and Leijen. This let us to derive some deterministic rules for both their Perceus derivation ruleset, which we made syntax directed as well as redefining the drop-gruided reuse rules to be deterministic and to represent the implementation more closely. While we followed their paper closely we did also make some changes and interpretations that did not correspond fully to the paper, to allow for more convinient implementations or more explicit results. Lastly we followed the papers definition of heap semantics to implement an interpreter for our implementation of $lambda^(1n)$. 
+
+/*
++ Limitations of implementation
+ - Limitations of the source language itself
+ - Limitations of known sizes of variables and potential ways to gather more sizes
+ - Cycles (repeat some of the points made earlier)
++ Differences and improvements of our implementation
+ - Explicit reuse instead of drop r; Cons #overline[x]
+ - In their paper they mentioned that they wanted to be able to guarantee reuse on compile-time, we got this by assigning reuse tokens to Cons.
+ - Topfunctions maybe?
++ Future work
+ - Compile to low level language
+
+*/
+
 /*
 Interpret your results here: what do they mean, how do they compare with earlier
 work @jones2019 @garcia2021, and to what extent do they answer the question you
@@ -28,3 +59,5 @@ Close with a short, self-contained summary: restate the problem, your principal
 finding, and why it matters, in a few sentences. The conclusion should leave the
 reader with a clear sense of what the thesis contributes.
 */
+
+== Conclusion

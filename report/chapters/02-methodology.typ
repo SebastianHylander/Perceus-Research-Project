@@ -2,48 +2,234 @@
 // title (shown in the List of Figures / Tables). Import it in every chapter
 // that has figures — chapters are `#include`d and do not inherit main.typ's
 // imports.
-= Methodology
+//= Methodology
 
-== Language
-We have defined a small functional language based on the lambda calculus formalized in @perceus. In our F\# implementation we have defined the lambda calculus as an expression type 'Expr' with the following constructors:
-```fsharp
+= Language
+We base the syntax of our source language on $lambda^1$, the linear resource calculus that #cite(<perceus>, form: "prose") introduced to describe Perceus. A program is a single expression. @fig:source-language denotes the grammar for expressions $e$, values $v$, and patterns $p$. An overline denotes a sequence. For example, $C thin overline(v)$ is a constructor with a sequence of field values, and $C thin overline(x)$ is a pattern that names those fields.
+
+#figure(
+  kind: image,
+  rect[#include "../figures/source-language.typ"],
+  caption: [Syntax of $lambda^1$, from Figure 2 of #cite(<frame_limited_reuse>, form: "prose").],
+) <fig:source-language>
+
+In an application $e_1 thin e_2$, the first expression denotes the function and the second its argument. A lambda $lambda x. thin e$ binds its parameter $x$ in the body $e$. A $"let" space x = e_1 space "in" space e_2$ expression introduces a name $x$ for $e_1$ that can be used in $e_2$. Variables are lexically scoped. For example, in $"let" space x = A space "in" space ("let" space x = B space "in" space x)$, the final $x$ refers to the inner binding.
+
+We represent the source language in F\# with the type `Expr`. Both `Id` and `C` are type synonyms for `string`. An `Id` names a variable and a `C` names a data constructor.
+
+```fs
+type Pattern = C * Id list
+
 type Expr =
   | Var of Id
   | Lam of Id * Expr
   | App of Expr * Expr
   | Let of Id * Expr * Expr
-  | Match of Expr * (Pattern*Expr) list 
-  | Con of C * Expr
+  | Match of Expr * (Pattern * Expr) list
+  | Con of C * Expr list
 ```
-Where 'Id' is a string representing a variable name, 'C' is a string representing a constructor name and 'Pattern' is a pattern matching type.
+
+A data constructor has a name and an ordered list of fields. For example, ```fs Con ("Nil", [])``` represents an empty list. The grammar writes a constructed value as $C thin overline(v)$. Our `Con` accepts an expression for each field, so a field can contain an application such as `f x` in the `map` example below. A `Match` consists of an input expression and a list of branches. Each branch pairs a pattern with a body. The pattern introduces one variable per field, in order, and these variables are local to the branch body. Since `Nil` has no fields, its pattern introduces no bindings.
+
+We will write examples in an F\# inspired syntax, but all examples can be parsed into an Expr type given above. A simple identity function :
+```fs let id = fun x -> x in id end``` will be parsed as the Expr ```fs Let ("id", Lam ("x", Var "x"), Var "id")```. Similarly to Lorenzen & Leijinn(p.3), we will use a map function to show an example of drop-guided reuse.
+
+```ml
+let map = fun xs -> fun f ->
+    match(xs) {
+        Cons(x,xx) {
+            Cons (f x, map xx f)
+        }
+        Nil() -> Nil()
+    }
+in map end
+```
+There is no type system in our language, but this function takes a list `xs` and a function `f` as arguments. As an `Expr` this is a `Con` and a `Lam`.  It then matches `xs` to see if there are elements left in the list, if so it applies `f` to the first element, and recursively calls `xx` with the same function.
+
+After doing reuse analysis, this map function should be able to reuse the Cons cells while applying the function, instead of allocating a new list, similar to how a mutable implementation would update the existing list.
+
+= Normalization <sec:normalization>
+#cite(<frame_limited_reuse>, form: "prose") denote the normalized form of $lambda^1$ by $lambda^(1n)$. We translate each source expression into this syntax before inserting reference-counting operations. Normalization makes the source language's evaluation order explicit by introducing `let` bindings for intermediate results. We write $floor.l e floor.r$ for the normalized form of $e$ and use the translation rules from Figure 3 of their paper.
+After normalization, function arguments, constructor fields, and the input to a `match` are all variables. If one of these positions originally contains a compound expression, a `let` binding gives its result a name. The reference-counting analysis can then track uses of that result through its variable.
+#figure(
+  rect[#include "../figures/translation-rules.typ"],
+  caption: [Translation from $lambda^1$ to $lambda^(1n)$ by Lorenzen and Leijen. ]
+)<fig:normalization>
+
+== Implementation
+Our function `normalize` implements the translation from $e$ to $floor.l e floor.r$ following the normalization rules from @fig:normalization. `normalize` takes a source expression of type `Expr` and returns an `IExpr`, our representation of the normalized syntax of #cite(<frame_limited_reuse>, form: "prose") shown in @fig:normalized-syntax. Each binding receives a fresh integer identifier so that later analyses can distinguish bindings with the same source name. Normalization adds the annotation $overline(z)$ to each lambda. The reference-counting and reuse passes later introduce `dup`, `drop`, and `dropru` which are marked with grey as they are not exposed to users of the language.
+
+#figure(
+  kind: image,
+  rect[#include "../figures/normalized-syntax.typ"],
+  caption: [The normalized linear resource calculus $lambda^(1n)$, from Figure 4 of #cite(<frame_limited_reuse>, form: "prose").],
+) <fig:normalized-syntax>
+
+The last line of @fig:normalized-syntax defines the lambda annotation as $overline(z) = upright("fv")(e)$. Our function `free_vars` computes this set by finding the variables that the body $e$ uses from its surrounding scope. For example, in `fun x -> f x`, both `f` and `x` are free in the body `f x`, so normalization records both. The function receives `x` as its argument, so Perceus removes `x` from the set of variables to capture. The closure captures only `f`. If the parameter is absent from the body's free variables, Perceus inserts a `drop` for it at function entry.
+
+For `let x = e1 in e2`, normalization also records the free variables of `e2`. Perceus uses this set to decide which owned references it must keep for `e2` while evaluating `e1`. For example, in `let y = f x in Pair(x, y)`, the body still needs `x` to build the pair. If we own `x` on entry, Perceus reserves that reference for the body and treats `x` as borrowed in `f x`.
+
+In our definition of `IExpr` below, the final field of `ILam` stores the free variables of the function body, and the final field of `ILet` stores the free variables of `e2`. Now IId is a type synonym for `int` while `IC` remains a type synonym for `string`.
+
+```fs
+type IExpr =
+  | IVar of IId
+  | ILam of IId * IExpr * IId Set
+  | IApp of IExpr * IId
+  | ILet of IId * IExpr * IExpr * IId Set
+  | IMatch of IId * (IPattern * IExpr) list
+  | ICon of IC * IId list * IId Option
+  | Dup of IId * IExpr
+  | Drop of IId * IExpr
+  | DropRu of IId * IId * IExpr
+```
+== Result of normalization
+@fig:map-normalization shows the same example of `map` in three forms. The left panel shows the direct output of normalization. To ensure that new variables are fresh, we alpha-rename all existing variables while doing normalization. For pretty printing code for this report we can restores the original names, as seen in the middle panel, but our implementation uses the alpha-renamed variables. 
+
+We bind `xs` to `var13` before matching on it, then bind `f` and `x` to `var5` and `var6` before applying `var5` to `var6`.
+
+#figure(
+  kind: image,
+  include "../figures/map-normalization.typ",
+  caption: [Three views of beginning of the normalized `Cons` branch of `map`.],
+) <fig:map-normalization>
+
+From the examples in Lorenzen & Leijens paper, and the purpose of the normalization, we gathered that when the normalization wraps a variable in a new let-binding, this binding is redundant as it simply renames the variable. We have decided to ignore such redunant bindings in the examples throughout the paper for simplicity, as seen on the right panel. However to ensure that our implementation fully matches the normalization, our code defaults to the explicit normalization described in @fig:normalization, and this simplification is only for the purpose of examples.
 
 
-== Normalization
-We have chosen to normalize the language before we perform any analysis. This is done to ensure an explicit evaluation order of the language. We perform normalization on any expression 'e' translating it to
-$#sym floor.l e floor.r$
-turning all arguments into variables. The normalization rules were derived from Fig. 3 of @frame_limited_reuse.
-#include "../figures/translation-rules.typ"
-Furthermore the normalization step transforms the previously defined 'Id' type into an integer representing a unique variable name. This is done to ensure that all variables are unique and to avoid any name clashes during the analysis. The normalization process is implemented in the 'normalize' function in our F\# implementation, which takes an expression 'Expr' and returns a normalized expression 'IExpr'.
-INSERT EXAMPLE OF NORMALIZATION HERE
-
-== Reference Counting w. Perceus
-After the language have been normalized the next step is to insert the reference counting operations dup and drop. Reinking et al. introduced the Perceus algorithm to do this. By keeping track of variable ownership, the algorithm can drop a variable as soon as it is no longer used. Given a cycle-free program the resulting output of perceus is garbage-free, where only live references are retained.
+= Reference Counting w. Perceus
+After the language have been normalized the next step is to insert the reference counting operations dup and drop. Reinking et al. introduced the Perceus algorithm to do this. By keeping track of variable ownership, the algorithm can drop a variable as soon as it is no longer used. We call a program _cycle-free_ if no heap object ever refers back to itself, either directly or through a chain of other objects. Given a cycle-free program the resulting output of Perceus is garbage-free, where only live references are retained.
 
 
 The Percus paper introduced the linear resource calculus $lambda^1$ to formalize this. They use 2 environments: the borrowed environment Δ and a linear environment Γ, with which they defined syntax-directed rules that specificed the Perceus algorithm.  
 
-With the extra normalization step, Lorenzen & Leijinn were able to simplify the perceus algorithm and defined the $lambda^1n$ language. Specifically, they only split the owned environment Γ in the let rule, and not in the app and con rules became much simpler.
+With the extra normalization step, Lorenzen & Leijen were able to simplify the Perceus algorithm and defined the $lambda^(1n)$ language. Specifically, they only split the owned environment Γ in the let rule, and not in the app and con rules, which made the language much simpler.
 
-To easily reason about the implementation of $lambda^1n$ we defined a deterministic set of syntax-directed rules derived from (Fig. 6 of reuse paper).
+To easily reason about the implementation of $lambda^(1n)$ we defined a deterministic set of syntax-directed rules derived from (Fig. 6 of reuse paper).
 
-#import "../figures/perceus-rules.typ": *
+#figure(
+  rect[#include "../figures/perceus-rules.typ"],
+  caption: [Syntax-directed rules for $lambda^(1n)$]
+)<fig:syntax-directed-perceus>
 
-#align(center, rule-set(svar, svar-dup, scon,slam, slam-d, sapp, sapp-dup, slet,
-slet-d,
-smatch))
-== Reuse analysis using Drop Guided reuse
+== Implementation
+Since the rules in @fig:syntax-directed-perceus are syntax-directed, we were able to apply each rule directly in our implementation and annotate them with their formal specification.  
+We implement perceus as a recursive function taking an IExpr and a context, and returning the modified IExpr. As a simple example we can see the SAPP-DUP implementation:
+```ml
+let rec perceus (e : IExpr) (ctx : Context) : IExpr = 
+    match e with
+    ...
+    | IApp(e, x) when is_borrowed x ctx -> // sapp-dup
+        let e' = perceus e ctx
+        Dup(x, IApp(e', x)) 
+```
+The condition $x in Delta$ is a when-clause using the helper function `is_borrowed` to check that x is in the borrowed context, and the evaluation $Delta | Gamma tack_s e ~> e'$ happens with a recursive call. To add a `Dup` we simply wrap the `IApp` in a `Dup` and we return this as the final result. To keep the implementation simple, if no case match, the function simply throws an error, but this should not happen unless an error occurs.
 
-== Interpreter and heap semantics 
+== Result of running Perceus
+Running our implementation of Perceus on the normalized map example from @sec:normalization, we can see the added dup and drop operations:  
+```ml
+let map =
+  dup map; fun xs ->
+    fun f ->
+      match xs with
+      | Cons x xx ->
+        dup xx; dup x; drop xs; let var6 = (dup f; f) x in
+        let var7 =
+          let var5 = map xx in
+          var5 f
+        in
+        Cons(var6, var7)
+      | Nil -> drop f; drop xs; drop map; Nil
+in
+map
+```
+The first dup added is `dup map`. This occurs because map is recursive. Specifically $"SLET"$ adds map as borrowed var, when evaluating `e1`. Then slam for `fun xs ->` sees that map is not in the owned set and is free in the following lambda, therefore a dup is added.
+Next 2 dups and a drop opertaion is added at the start of the first match case. This is the $"SMATCH"$ rule that always dups elements of the matching case, then because `xs` is not used in the case it is dropped. 
+On the same line a dup of `f` is also added. This is added because `f` is both applied to x, and passed in the recursive call.
+The Nil case simply drops `f`, `xs` and `map` following $"SMATCH"$, because none of them are used. 
+Apart from the dup and drop of the `map` function, our result matches the output that Lorenzen & Leijinn (p. 4) got after running Perceus. 
+
+
+
+= Reuse analysis using drop-guided reuse
+With the dup and drop operations added by the Perceus algorithm, it is now possible to introduce the drop-guided reuse also introduced by Lorenzen & Leijen. This algorithm makes use of two sets $S, R$. $S$ maps variables to their heap size, if it is known, while $R$ maps reuse tokens to their available heap size.@frame_limited_reuse drop-guided reuse essentially works by deciding at any given drop, to either leave it as a drop or make it into a dropru making a reuse token of the dropped variable. Lorenzen & Leijen made a set of rules to describe the language that did not fully reflect their implementation of the algorithm. They later discussed some of the choices they had made when implementing the algorithm. Similar to what we did for the Perceus algorithm we took these rules as well as their comments for implementation and defined a deterministic set of rules derived from theirs.
+#figure(
+  rect[#include "../figures/reuse-rules.typ"],
+  caption: [Deterministic derivation rules for drop-guided reuse],
+)<fig:reuse-rules>
+
+/*
+In our rules we decided to change how $R$ is used and handled. Instead of forcing $R$ to be $emptyset$ in the $"RVAR", "RCON"$ and $"RLAM"$, these rules, as well as the others, will return a new $R'$ consisting of the reuse variables that where not used in the evaluation. To do this we also moved $R$ from being part of the premise of the rules to be an explicit part of the output of the derivation. 
+Furthermore Lorenzen & Leijen mentioned that their implementation depended on the runtime evaluation to recognize $"drop r; C" overline("x")$ as a reuse opportunity. We have decided to assign a reuse token to a constructor if there exists a reuse variable mapping to a fitting heap size, as seen in $"RCON-REUSE"$. 
+
+To make sure that these rules are still frame limited we maintain the following invariance that for all judgements $S \u{22A9} e | R ~> e' | R'$ we have $R' subset.eq R$. This ensures that a reuse variable can never be propagated further back than its origin. This is especially important in $"RMATCH"$ as it allows us to drop all the necessary unused reuse variables immediatly when entering a given branch, as well as $"RLET"$ as it allows us to pass $R'$ directly into the next evaluation of $e_2$ since $R'$ only consists of reuse variables that was already part of $R$ and have not been used by $e_1$. 
+*/
+
+// Alternate structure for describing out rules
+== Rewriting drop-guided reuse
+The rules by Lorenzen & Leijen relies heavily on their rule $"RDROPR"$ which essentially drops a reuse variable if the expression can be evaluated without the reuse variable present. This is ambigous as the placements of these drops can be anywhere in the evaluation as long as all reuse variables are dropped before a leaf. We have made a new set of rules, like we did for the perceus rules, that are deterministic and reflect more directly the choices we made, as well as choices Lorenzen & Leijen made in their implementation.
+
+The most important difference is the way $R$ is handled. In Lorenzen & Leijen's paper they mention that ideally a $"drop"$ should only be made into a $"dropru"$ if there is an actual opportunity for reuse to occur. In their implementation they handle this by statefully passing all possible reuse tokens, checking if they are used and only keeping the ones that were consumed. To be more explicit with this check, we decided to move $R$ from the left-hand side of the judgement to the right-hand part in order to make $R$ an explicit part of the output of a given evaluation. We also changed the rules so that any unused reuse variable is returned, instead of forcing all reuse variables to be consumed. This is especially interesting in $"RVAR", "RCON"$ and $"RLAM"$ where $R$ was initally expected to be empty, whereas $R$ is simply returned with our rules.
+
+The new representation of reuse variables allows us to explicitly make the check of whether a $"drop"$ should be made into a $"dropru"$ by simply checking if the reuse token made at the step still exists in $R'$ which consists of all the reuse variables that were never used.
+
+To make sure that these rules are still frame limited we maintain the invariance that for all judgements $S \u{22A9} e | R ~> e' | R'$ we have $R' subset.eq R$. This ensures that a reuse variable can never be propagated further back than its origin. This is especially important in $"RMATCH"$ as it allows us to drop all the unused reuse variables immediatly when entering a given branch, as well as $"RLET"$ as it allows us to pass $R'$ directly into the next evaluation of $e_2$ since $R'$ only consists of reuse variables that was already part of $R$ and have not been used by $e_1$. 
+
+Furthermore Lorenzen & Leijen mentioned that their implementation depended on the runtime evaluation to recognize $"drop r; C" overline("x")$ as a reuse opportunity. We have decided to assign a reuse token to a constructor if there exists a reuse variable mapping to a fitting heap size, as seen in $"RCON-REUSE"$.
+
+== Calification and discussion of reuse rules
+\
+*From $"drop"$ to $"dropru"$* - When the derivation encounters a $"drop"$ there are three different rules that will determine whether to rewrite to a $"dropru"$, $"RDROP"_1, "RDROP"_2$ and $"RDROP-REUSE"$. If the size of the dropped variable $x$ is unknown and thus not in $S$, then $"RDROP"_1$ will not change the $"drop"$. If on the other hand the size of $x$ is known a fresh reuse variable $r$ is made and added to the evaluation of the contiuation. Then depending on whether $r$ is present in the returned $R'$, either $"RDROP"_2$ or $"RDROP-REUSE"$ will be used. If $r$ is in $R'$ then it means that the reuse variable was never consumed and $"RDROP"_2$ will keep the $"drop"$ as it is, if on the other hand $"r"$ is not in $R'$ it means that it was consumed and there is a reuse opportunity in which case $"RDROP-REUSE"$ will transform the $"drop"$ into a $"dropru"$.
+
+*$"RMATCH"$* - A very important rule that recieved quite a rework in our new ruleset is $"RMATCH"$. In the original paper any path $e_i$ must be derived successfully with $R$. In their ruleset this is done simple as for any branch the unused reuse variables will simply be dropped eventually using their $"RDROPR"$ rule. Our rule does the same, but $"RMATCH"$ will explicitly insert the drops for all the unused reuse variables for a given branch. 
+
+It is also worth noting that the returned $R'$ consists of the intersection of all $R'_i$ meaning that $"RMATCH"$ returns the reuse variables that is not used by any branch. Another approach that would seem viable would be to let $R'$ be the union of all returned $R'_i$, as in the reuse variables that might not be used. The problem with this approach is that now $R'$ contains reuse variables that might have been used, since it depends on which branch was taken, whereas the intersection approach returns the reuse variables that definitely was not consumed. Lastly drops are added in all branches to drop the reuse variables that are used in other branches to make sure that all reuse variables not in $R'$ are consumed somehow in all branches.
+
+#figure(
+  rect[#include "../figures/rmatch-figure.typ"],
+  caption: [$"RMATCH"$ as seen in the original rules by Lorenzen & Leijen(Top) and the rewritten rule with explicit drops of unused reuse variables(Bottom)]
+)
+
+// should we talk about x:n being added to S? This is the only place we get a size of variables
+
+*$"RLET"$* - The only expression that requires $R$ to be split and shared bewteen two different expression. Here we follow Lorenzen & Leijen's method of letting $e_1$ consume as many reuse variables as possible and passing the rest to $e_2$. This can easily be done due to the invariance of $R$ making sure that whatever is in the returned $R'$ after evaluation $e_1$ will always only contain reuse variables that where in the inital $R$ so we can just evaluate $e_2$ with the remaining reuse variables $R'$. 
+
+== Implementation
+
+== Result of running drop-guided reuse
+
+Applying drop-guided reuse to the map example we get the following output:
+```ml
+let map =
+  dup map; fun xs ->
+    fun f ->
+      match xs with
+      | Cons x xx ->
+        dup xx; dup x; ru1 <- dropru xs; let var6 = (dup f; f) x in
+        let var7 =
+          let var5 = map xx in
+          var5 f
+        in
+        Cons@ru1(var6, var7)
+      | Nil -> drop f; ru2 <- dropru xs; drop map; Nil@ru2
+in
+map
+```
+Two reuse-tokens are created, and we print these as `ru1 <- dropru x` where dropru drops `x` and creates the reuse token `ru1`. 
+The first reuse can happen in the `Cons` branch. The algorithm finds that `xs` matched a `Cons` with 2 values, giving it a size of 2. Later a new `Cons` of size 2 is created, so `xs` may be reused. The reuse-token `ru1` is therefore created and when later allocating a new `Cons`, if `ru1` is not null, it will be used instead of creating a cell. 
+The second reuse happens when `xs` matches a `Nil`. Because the branch returns a `Nil`, `xs` can also be reused in this case. 
+Map can now avoid make new cells, and simply reuse the existing ones while mapping over the list.
+
+== Interpreter and heap semantics
+
+In @fig:heap-semantics, $sans(upright(H)) med | med e$ pairs the heap with the current expression. A heap entry $x scripts(↦)^n v$ gives the value $v$ stored at $x$ and its reference count $n$.
+
+#figure(
+  kind: image,
+  rect(inset: (x: 5pt, top: 7pt, bottom: 5pt))[#include "../figures/heap-semantics.typ"],
+  caption: [Reference-counted heap semantics for $lambda^(1n)$, from Figure 5 of #cite(<frame_limited_reuse>, form: "prose").],
+) <fig:heap-semantics>
+
 /*
 == Materials
 
