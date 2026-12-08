@@ -143,7 +143,7 @@ let map =
 in
 map
 ```
-The first dup added is `dup map`. This occurs because map is recursive. Specifically $"SLET"$ adds map as borrowed var, when evaluating `e1`. Then $"SLAM"$ for `fun xs ->` sees that map is not in the owned set and is free in the following lambda, therefore a dup is added.
+The first dup added is `dup map`. This occurs because map is recursive. Then $"SLAM"$ for `fun xs ->` sees that map is not in the owned set and is free in the following lambda, therefore a dup is added.
 Next 2 dups and a drop opertaion is added at the start of the first match case. This is the $"SMATCH"$ rule that always dups elements of the matching case, then because `xs` is not used in the case it is dropped. 
 On the same line a dup of `f` is also added. This is added because `f` is both applied to x, and passed in the recursive call.
 The Nil case simply drops `f`, `xs` and `map` following $"SMATCH"$, because none of them are used. 
