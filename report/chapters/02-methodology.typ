@@ -98,12 +98,12 @@ From the examples in Lorenzen & Leijens paper, and the purpose of the normalizat
 
 
 = Reference Counting w. Perceus
-After the language have been normalized the next step is to insert the reference counting operations dup and drop. Reinking et al. introduced the Perceus algorithm to do this. By keeping track of variable ownership, the algorithm can drop a variable as soon as it is no longer used. Given a cycle-free program the resulting output of perceus is garbage-free, where only live references are retained.
+After the language have been normalized the next step is to insert the reference counting operations dup and drop. Reinking et al. introduced the Perceus algorithm to do this. By keeping track of variable ownership, the algorithm can drop a variable as soon as it is no longer used. We call a program _cycle-free_ if no heap object ever refers back to itself, either directly or through a chain of other objects. Given a cycle-free program the resulting output of Perceus is garbage-free, where only live references are retained.
 
 
 The Percus paper introduced the linear resource calculus $lambda^1$ to formalize this. They use 2 environments: the borrowed environment Δ and a linear environment Γ, with which they defined syntax-directed rules that specificed the Perceus algorithm.  
 
-With the extra normalization step, Lorenzen & Leijen were able to simplify the perceus algorithm and defined the $lambda^(1n)$ language. Specifically, they only split the owned environment Γ in the let rule, and not in the app and con rules, which made the language much simpler.
+With the extra normalization step, Lorenzen & Leijen were able to simplify the Perceus algorithm and defined the $lambda^(1n)$ language. Specifically, they only split the owned environment Γ in the let rule, and not in the app and con rules, which made the language much simpler.
 
 To easily reason about the implementation of $lambda^(1n)$ we defined a deterministic set of syntax-directed rules derived from (Fig. 6 of reuse paper).
 
