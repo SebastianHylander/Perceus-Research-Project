@@ -195,9 +195,25 @@ It is also worth noting that the returned $R'$ consists of the intersection of a
 *$"RLET"$* - The only expression that requires $R$ to be split and shared bewteen two different expression. Here we follow Lorenzen & Leijen's method of letting $e_1$ consume as many reuse variables as possible and passing the rest to $e_2$. This can easily be done due to the invariance of $R$ making sure that whatever is in the returned $R'$ after evaluation $e_1$ will always only contain reuse variables that where in the inital $R$ so we can just evaluate $e_2$ with the remaining reuse variables $R'$. 
 
 == Implementation
-Like when implementing Perceus, our rules in @fig:reuse-rules are deterministic and are simple to implement in F\#. As an example of this we show the implementation of the rule $"RDROP-REUSE"$.
-
-
+Like when implementing Perceus, our rules in @fig:reuse-rules are deterministic and are simple to implement in F\#. As an example of this we show the implementation of the rule $"DROP"_1$, $"DROP"_2$ and $"RDROP-REUSE"$.
+```fs
+let rec reuse (e : IExpr) (r: Reuse_vars): (IExpr * Reuse_vars) statemonad = 
+    match e with
+    | Drop(x, e) -> // RDROP-REUSE && RDROP1 && RDROP2
+        get_s () >>= fun s ->
+        match s.TryFind x with
+        | None ->  reuse e r >>= fun (e', r') -> //RDROP1
+            ret ( Drop(x, e'), r')
+        | Some n -> 
+            inc_counter_monad () >>= fun r_key -> 
+            reuse e (Map.add r_key n r) >>= fun (e', r') ->
+            if Map.containsKey r_key r' then // RDROP2
+                ret ( Drop(x, e'), Map.remove r_key r')
+            else // RDROP-REUSE
+                ret ( DropRu(x, r_key, e'), r')
+    ...
+```
+The implementation makes use of a statemonad, which is used to keep a global counter used for making fresh reuse variables, as well as storing . 
 
 == Result of running drop-guided reuse
 
