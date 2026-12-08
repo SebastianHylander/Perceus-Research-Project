@@ -115,7 +115,7 @@ To easily reason about the implementation of $lambda^(1n)$ we defined a determin
 == Implementation
 Since the rules in @fig:syntax-directed-perceus are syntax-directed, we were able to apply each rule directly in our implementation and annotate them with their formal specification.  
 We implement perceus as a recursive function taking an IExpr and a context, and returning the modified IExpr. As a simple example we can see the SAPP-DUP implementation:
-```ml
+```fs
 let rec perceus (e : IExpr) (ctx : Context) : IExpr = 
     match e with
     ...
@@ -123,7 +123,7 @@ let rec perceus (e : IExpr) (ctx : Context) : IExpr =
         let e' = perceus e ctx
         Dup(x, IApp(e', x)) 
 ```
-The condition $x in Delta$ is a when-clause using the helper function `is_borrowed` to check that x is in the borrowed context, and the evaluation $Delta | Gamma tack_s e ~> e'$ happens with a recursive call. To add a `Dup` we simply wrap the `IApp` in a `Dup` and we return this as the final result. To keep the implementation simple, if no case match, the function simply throws an error, but this should not happen unless an error occurs.
+The condition $x in Delta$ is a when-clause using the helper function `is_borrowed` to check that x is in the borrowed context, and the evaluation $Delta | Gamma tack_s e ~> e'$ happens with a recursive call. To add a `Dup` we simply wrap the `IApp` in a `Dup` and we return this as the final result. To keep the implementation simple, if no case match, the function simply throws an error indicating that the derivation is not possible.
 
 == Result of running Perceus
 Running our implementation of Perceus on the normalized map example from @sec:normalization, we can see the added dup and drop operations:  
@@ -195,10 +195,13 @@ It is also worth noting that the returned $R'$ consists of the intersection of a
 *$"RLET"$* - The only expression that requires $R$ to be split and shared bewteen two different expression. Here we follow Lorenzen & Leijen's method of letting $e_1$ consume as many reuse variables as possible and passing the rest to $e_2$. This can easily be done due to the invariance of $R$ making sure that whatever is in the returned $R'$ after evaluation $e_1$ will always only contain reuse variables that where in the inital $R$ so we can just evaluate $e_2$ with the remaining reuse variables $R'$. 
 
 == Implementation
+Like when implementing Perceus, our rules in @fig:reuse-rules are deterministic and are simple to implement in F\#. As an example of this we show the implementation of the rule $"RDROP-REUSE"$.
+
+
 
 == Result of running drop-guided reuse
 
-Applying drop-guided reuse to the map example we get the following output:
+Applying drop-guided reuse to the map example we gives the following output:
 ```ml
 let map =
   dup map; fun xs ->
@@ -216,9 +219,9 @@ in
 map
 ```
 Two reuse-tokens are created, and we print these as `ru1 <- dropru x` where dropru drops `x` and creates the reuse token `ru1`. 
-The first reuse can happen in the `Cons` branch. The algorithm finds that `xs` matched a `Cons` with 2 values, giving it a size of 2. Later a new `Cons` of size 2 is created, so `xs` may be reused. The reuse-token `ru1` is therefore created and when later allocating a new `Cons`, if `ru1` is not null, it will be used instead of creating a cell. 
+The first reuse can happen in the `Cons` branch. The algorithm determines the size of `xs` to be 2 by matching on a `Cons` with two values. Later a new `Cons` of size 2 is created, so `xs` may be reused. The reuse-token `ru1` is therefore created and used when making the new `Cons`, instead of allocating new memory. 
 The second reuse happens when `xs` matches a `Nil`. Because the branch returns a `Nil`, `xs` can also be reused in this case. 
-Map can now avoid make new cells, and simply reuse the existing ones while mapping over the list.
+Map can now avoid make new memory cells, and simply reuse the existing ones while mapping over the list.
 
 == Interpreter and heap semantics
 
