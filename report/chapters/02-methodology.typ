@@ -197,23 +197,23 @@ It is also worth noting that the returned $R'$ consists of the intersection of a
 == Implementation
 Like when implementing Perceus, our rules in @fig:reuse-rules are deterministic and are simple to implement in F\#. As an example of this we show the implementation of the rule $"DROP"_1$, $"DROP"_2$ and $"RDROP-REUSE"$.
 ```fs
-let rec reuse (e : IExpr) (r: Reuse_vars): (IExpr * Reuse_vars) statemonad = 
+let rec reuse (s: Map<IId, int>) (e : IExpr) (r: Map<IId, int>)
+                                        : (IExpr * Map<IId, int>) statemonad = 
     match e with
     | Drop(x, e) -> // RDROP-REUSE && RDROP1 && RDROP2
-        get_s () >>= fun s ->
         match s.TryFind x with
-        | None ->  reuse e r >>= fun (e', r') -> //RDROP1
+        | None ->  reuse s e r >>= fun (e', r') -> //RDROP1
             ret ( Drop(x, e'), r')
         | Some n -> 
             inc_counter_monad () >>= fun r_key -> 
-            reuse e (Map.add r_key n r) >>= fun (e', r') ->
+            reuse s e (Map.add r_key n r) >>= fun (e', r') ->
             if Map.containsKey r_key r' then // RDROP2
                 ret ( Drop(x, e'), Map.remove r_key r')
             else // RDROP-REUSE
                 ret ( DropRu(x, r_key, e'), r')
     ...
 ```
-The implementation makes use of a statemonad, which is used to keep a global counter used for making fresh reuse variables, as well as storing . 
+The function takes a `s` a Map from `IId` to `int` corresponding to $S$, it takes an `IExpr` `e` which is the expression being evaluated and it takes `r` which is a Map from `IId` to `int` which corresponds to $R$. When evaluating a `Drop` we first check if we know the size of `x`, which happens if x is in `s`. If the size is not known we recursively evaluate `e'` and keep the `Drop` as defined by $"RDROP"_1$. If on the other hand x's heap size is known a fresh reuse variable `r_key` is made and `e'` is evaluated with `r_key` added to the potential reuse variables `r`. After the recursive call we check if `r_key` is in the returned `r'` keeping the `Drop` if it is defined by $"RDROP"_2$ and otherwise transforming the `Drop` to a `DropRu` if `r_key` had been consumed, defined by $"RDROP-REUSE"$. The implementation makes use of a statemonad, which is keeping a global counter used for making fresh reuse variables throughout the reuse analysis. 
 
 == Result of running drop-guided reuse
 
