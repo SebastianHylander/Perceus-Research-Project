@@ -34,7 +34,7 @@ A data constructor has a name and an ordered list of fields. For example, ```fs 
 We will write examples in an F\# inspired syntax, but all examples can be parsed into an Expr type given above. A simple identity function :
 ```fs let id = fun x -> x in id end``` will be parsed as the Expr ```fs Let ("id", Lam ("x", Var "x"), Var "id")```. Similarly to Lorenzen & Leijinn(p.3), we will use a map function to show an example of drop-guided reuse.
 
-```fs
+```ml
 let map = fun xs -> fun f ->
     match(xs) {
         Cons(x,xx) {
@@ -115,7 +115,7 @@ To easily reason about the implementation of $lambda^(1n)$ we defined a determin
 == Implementation
 Since the rules in @fig:syntax-directed-perceus are syntax-directed, we were able to apply each rule directly in our implementation and annotate them with their formal specification.  
 We implement perceus as a recursive function taking an IExpr and a context, and returning the modified IExpr. As a simple example we can see the SAPP-DUP implementation:
-```fs
+```ml
 let rec perceus (e : IExpr) (ctx : Context) : IExpr = 
     match e with
     ...
@@ -127,7 +127,7 @@ The condition $x in Delta$ is a when-clause using the helper function `is_borrow
 
 == Result of running Perceus
 Running our implementation of Perceus on the normalized map example from @sec:normalization, we can see the added dup and drop operations:  
-```fs
+```ml
 let map =
   dup map; fun xs ->
     fun f ->
@@ -195,7 +195,7 @@ It is also worth noting that the returned $R'$ consists of the intersection of a
 *$"RLET"$* - The only expression that requires $R$ to be split and shared bewteen two different expression. Here we follow Lorenzen & Leijen's method of letting $e_1$ consume as many reuse variables as possible and passing the rest to $e_2$. This can easily be done due to the invariance of $R$ making sure that whatever is in the returned $R'$ after evaluation $e_1$ will always only contain reuse variables that where in the inital $R$ so we can just evaluate $e_2$ with the remaining reuse variables $R'$. 
 
 Applying drop-guided reuse to the map example we get the following output:
-```fs
+```ml
 let map =
   dup map; fun xs ->
     fun f ->
