@@ -47,7 +47,7 @@ After normalization, function arguments, constructor fields, and the input to a 
   caption: [Translation from $lambda^1$ to $lambda^(1n)$ following Lorenzen and Leijen. ]
 )<fig:normalization>
 
-We implemented this normalization $floor.l e floor.r$ as a function `normalize` in F\#. `normalize` takes a source expression of type `Expr` and returns an `IExpr`, the normalized syntax is taken from #cite(<frame_limited_reuse>, form: "prose") seen in @fig:normalized-syntax. Each binding receives a fresh integer identifier so that later analyses can distinguish bindings with the same source name. Normalization adds the annotation $overline(z)$ to each lambda. The reference-counting and reuse passes later introduce `dup`, `drop`, and `dropru`.
+We implemented this normalization $floor.l e floor.r$ as a function `normalize` in F\#. `normalize` takes a source expression of type `Expr` and returns an `IExpr`, our representation of the normalized syntax of #cite(<frame_limited_reuse>, form: "prose") shown in @fig:normalized-syntax. Each binding receives a fresh integer identifier so that later analyses can distinguish bindings with the same source name. Normalization adds the annotation $overline(z)$ to each lambda. The reference-counting and reuse passes later introduce `dup`, `drop`, and `dropru` which are marked with grey as they are not exposed to users of the language.
 
 #figure(
   kind: image,
@@ -58,6 +58,21 @@ We implemented this normalization $floor.l e floor.r$ as a function `normalize` 
 The last line of @fig:normalized-syntax defines the lambda annotation as $overline(z) = upright("fv")(e)$. Our function `free_vars` computes this set by finding the variables that the body $e$ uses from its surrounding scope. For example, in `fun x -> f x`, both `f` and `x` are free in the body `f x`, so normalization records both. The function receives `x` as its argument, so Perceus removes `x` from the set of variables to capture. The closure captures only `f`. If the parameter is absent from the body's free variables, Perceus inserts a `drop` for it at function entry.
 
 For `let x = e1 in e2`, normalization also records the free variables of `e2`. Perceus uses this set to decide which owned references it must keep for `e2` while evaluating `e1`. For example, in `let y = f x in Pair(x, y)`, the body still needs `x` to build the pair. If we own `x` on entry, Perceus reserves that reference for the body and treats `x` as borrowed in `f x`.
+
+In our definition of `IExpr` below, the final field of `ILam` stores the free variables of the function body, and the final field of `ILet` stores the free variables of `e2`.
+
+```fs
+type IExpr =
+  | IVar of IId
+  | ILam of IId * IExpr * IId Set
+  | IApp of IExpr * IId
+  | ILet of IId * IExpr * IExpr * IId Set
+  | IMatch of IId * (IPattern * IExpr) list
+  | ICon of IC * IId list * IId Option
+  | Dup of IId * IExpr
+  | Drop of IId * IExpr
+  | DropRu of IId * IId * IExpr
+```
 
 @fig:map-normalization shows the same example of `map` in three forms. The left panel shows the direct output of normalization. To ensure that new variables are fresh, we alpha-rename all existing variables while doing normalization. For pretty printing code for this report we can restores the original names, as seen in the middle panel, but our implementation uses the alpha-renamed variables. 
 
