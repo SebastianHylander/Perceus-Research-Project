@@ -5,6 +5,7 @@ open Lang
 /// Print an intermediate expression, using source names where available.
 let iexpr_print (names : Map<int, string>) (e : IExpr) : string =
     let name i =
+        if i < 0 then "ru" + string (abs i) else
         defaultArg (Map.tryFind i names) ("var" + string i)
 
     let indent (s : string) =
@@ -29,14 +30,14 @@ let iexpr_print (names : Map<int, string>) (e : IExpr) : string =
         | Drop (x, body) ->
             effectParts body (sprintf "drop %s;" (name x) :: acc)
         | DropRu (x, r, body) ->
-            effectParts body (sprintf "dropru %s -> %s;" (name x) (name r) :: acc)
+            effectParts body (sprintf "%s <- dropru %s;" (name r) (name x) :: acc)
         | _ -> List.rev acc, e
 
     let rec go (e : IExpr) : string =
         match e with
         | IVar x -> name x
-        | ICon (c, [], ru) -> c + (ru |> Option.map (fun o -> "@var" + string o) |> Option.defaultValue "")
-        | ICon (c, xs, ru) -> sprintf "%s%s(%s)" c (ru |> Option.map (fun o -> "@var" + string o) |> Option.defaultValue "") (xs |> List.map name |> String.concat ", ")
+        | ICon (c, [], ru) -> c + (ru |> Option.map (fun o -> "@" + name o ) |> Option.defaultValue "")
+        | ICon (c, xs, ru) -> sprintf "%s%s(%s)" c (ru |> Option.map (fun o -> "@" + name o ) |> Option.defaultValue "") (xs |> List.map name |> String.concat ", ")
         | IApp _ ->
             let head, args = appParts e
             let headStr = go head
