@@ -239,7 +239,7 @@ The first reuse can happen in the `Cons` branch. The algorithm determines the si
 The second reuse happens when `xs` matches a `Nil`. Because the branch returns a `Nil`, `xs` can also be reused in this case. 
 Map can now avoid make new memory cells, and simply reuse the existing ones while mapping over the list.
 
-== Interpreter and heap semantics
+= Interpreter and heap semantics
 
 In @fig:heap-semantics, $sans(upright(H)) med | med e$ pairs the heap with the current expression. A heap entry $x scripts(↦)^n v$ gives the value $v$ stored at $x$ and its reference count $n$.
 
