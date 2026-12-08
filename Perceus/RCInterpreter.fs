@@ -14,6 +14,8 @@ type Value =
 type HeapEntry = {
     rc: int
     value: Value
+    // A fresh dconru token reserves the old constructor's location for C_r.
+    reuseTarget: Loc option
 }
 
 type Heap = Map<Loc, HeapEntry>
@@ -24,13 +26,8 @@ type State = {
 }
 
 // ----- HELPER FUNCTIONS -----
-let alloc (value: Value) (state: State): Loc * State =
+let private allocEntry (entry: HeapEntry) (state: State): Loc * State =
     let loc = state.nextLoc
-
-    let entry = {
-        rc = 1
-        value = value
-    }
 
     let state' = {
         state with
@@ -40,6 +37,9 @@ let alloc (value: Value) (state: State): Loc * State =
 
     loc, state'
 
+let alloc value state =
+    allocEntry { rc = 1; value = value; reuseTarget = None } state
+
 let dupLoc loc state =
     // Updates reference count for given entry location
     let entry = state.heap[loc]
@@ -48,7 +48,7 @@ let dupLoc loc state =
 
     { state with heap = Map.add loc entry' state.heap }
 
-// Note this function covers drop, dlam and dcon.
+// Note this function covers: drop, dlam and dcon.
 let rec dropLoc loc state =
     let entry = state.heap[loc]
 
@@ -72,6 +72,34 @@ let rec dropLoc loc state =
             // Drop all the fields in the constructor
             fields |> List.fold (fun st childLoc -> dropLoc childLoc st) state'
 
+let dropReuseLoc (loc: Loc) (state: State): Loc * State =
+    let entry = state.heap[loc]
+    let unitValue = VCon ("()", [])
+    let tokenLoc, withToken =
+        match entry.value with
+        | _ when entry.rc > 1 -> // dropru
+            alloc unitValue state
+        | VClosure _ -> // dlamru
+            alloc unitValue state
+        | VCon (c, fields) -> // dconru
+            let placeholders, state' = fields |> List.mapFold (fun st _ -> alloc unitValue st) state
+            let target = defaultArg entry.reuseTarget loc
+            allocEntry { rc = 1; value = VCon (c, placeholders); reuseTarget = Some target } state'
+    // Drop the input's reference and, when unique, the references it owned.
+    tokenLoc, dropLoc loc withToken
+
+let private allocWithReuse tokenLoc c fields state =
+    let token = state.heap[tokenLoc]
+    let value = VCon (c, fields)
+    match token.reuseTarget, token.value with
+    | Some target, VCon (_, placeholders) when token.rc = 1 && List.length placeholders = List.length fields ->
+        let state' = dropLoc tokenLoc state
+        let entry = { rc = 1; value = value; reuseTarget = None }
+        target, { state' with heap = Map.add target entry state'.heap }
+    | None, VCon ("()", []) | Some _, VCon _ ->
+        alloc value (dropLoc tokenLoc state)
+    | _ -> invalidOp $"Expected a reuse token at location {tokenLoc}."
+
 // ----- EVALUATION -----
 [<TailCall>]
 let rec evalc (env: Env) (state: State) (expr: IExpr) (cont: Loc * State -> Loc * State): Loc * State =
@@ -87,7 +115,9 @@ let rec evalc (env: Env) (state: State) (expr: IExpr) (cont: Loc * State -> Loc 
     
     | ICon (c, xs, ru) ->
         let fields = xs |> List.map (fun x -> env[x])
-        alloc (VCon (c, fields)) state |> cont
+        match ru with
+        | None -> alloc (VCon (c, fields)) state |> cont
+        | Some r -> allocWithReuse env[r] c fields state |> cont
 
     | IApp (f, y) ->
 
@@ -135,17 +165,18 @@ let rec evalc (env: Env) (state: State) (expr: IExpr) (cont: Loc * State -> Loc 
             let env' = Map.add x loc1 env
             evalc env' state' e (fun res -> res |> cont)
         )
-
-    | Dup (x, e) ->
-        let state' = dupLoc env[x] state
-        evalc env state' e (fun res -> res |> cont)
+    | DropRu (x, r, e) ->
+        let tokenLoc, state' = dropReuseLoc env[x] state
+        let env' = Map.add r tokenLoc env
+        evalc env' state' e cont
 
     | Drop (x, e) ->
         let state' = dropLoc env[x] state
-        evalc env state' e (fun res -> res |> cont)
+        evalc env state' e cont
 
-    | DropRu (x, r, e) ->
-        expr |> failwith "not implemented" // TODO
+    | Dup (x, e) ->
+        let state' = dupLoc env[x] state
+        evalc env state' e cont
 
 let eval (env: Env) (state: State) (expr: IExpr) = evalc env state expr id
 
@@ -156,10 +187,7 @@ let interpret expr =
         nextLoc = 0
     }
 
-    let loc, state =
-        eval Map.empty initialState expr
-
-    loc, state
+    eval Map.empty initialState expr
 
 let rec showValue (loc: Loc) (state: State) : string =
     match state.heap[loc].value with
