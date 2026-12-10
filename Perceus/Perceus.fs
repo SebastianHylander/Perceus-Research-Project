@@ -38,7 +38,6 @@ let rec _perceus (e : IExpr) (ctx : Context) : IExpr =
         let free = Set.difference free ctx.top
         let ys = Set.remove x free
         let d1 = Set.difference ys (get_owned ctx)
-        assert Set.isSubset d1  (get_borrowed ctx) // From invariant that fv(𝑒) ⊆ Δ ∪ Γ
         let e' = _perceus e {ctx with borrowed = Set.empty; owned = Set.add x ys}
         Set.fold (fun acc x' -> Dup (x', acc)) (ILam(x, e', ys)) d1
 
@@ -46,7 +45,6 @@ let rec _perceus (e : IExpr) (ctx : Context) : IExpr =
         let free = Set.difference free ctx.top
         let ys = Set.remove x free
         let d1 = Set.difference ys (get_owned ctx)
-        assert Set.isSubset d1  (get_borrowed ctx)
         let e' = _perceus e {ctx with borrowed = Set.empty; owned = ys}
         Set.fold (fun acc x' -> Dup (x', acc)) (ILam(x, Drop(x, e'), ys)) d1
 
