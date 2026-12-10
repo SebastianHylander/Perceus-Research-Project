@@ -22,7 +22,7 @@ Main:
 ;
 
 TopExpr:
-    TOPFUN NAME EQ Expr IN TopExpr  { Fun($2, $4, $6) }
+    TOPFUN NAME EQ Expr IN TopExpr END  { Fun($2, $4, $6) }
   |  Expr                                    { Cont($1) }
 
 Expr:
