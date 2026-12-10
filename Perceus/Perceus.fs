@@ -8,8 +8,6 @@ let is_owned x c = Set.contains x c.owned
 
 let is_borrowed x c = Set.contains x c.borrowed
 
-let is_global x c = Set.contains x c.top
-
 let owned_size c = Set.count c.owned
 
 let is_empty_owned = owned_size >> (=) 0
@@ -57,11 +55,11 @@ let rec _perceus (e : IExpr) (ctx : Context) : IExpr =
     | IApp(e, x) when is_borrowed x ctx -> // SAPP-DUP
         let e' = _perceus e ctx
         Dup(x, IApp(e', x)) 
-    
-    | IApp(e,x) when is_global x ctx ->
-        let e' = _perceus e ctx
-        Dup(x, IApp(e', x)) // duping x from global into owned
 
+    | IApp(e, x) when Set.contains x ctx.top -> 
+        let e' = _perceus e ctx
+        IApp(e', x)
+        
     | IApp _ -> failwith "forbidden: IApp"
 
     | ILet(x, e1, e2, free) when Set.contains x free -> // SLET (with fv(e2) = free)
