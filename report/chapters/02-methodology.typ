@@ -54,7 +54,7 @@ in map end
 ```
 There is no type system in our language, but this function takes a list `xs` and a function `f` as arguments. As an `Expr` this is a `Con` and a `Lam`.  It then matches `xs` to see if there are elements left in the list, if so it applies `f` to the first element, and recursively calls `xx` with the same function.
 
-After doing reuse analysis, this map function should be able to reuse the Cons cells while applying the function, instead of allocating a new list, similar to how a mutable implementation would update the existing list.
+We use `map` to illustrate how a result list can reuse the locations of uniquely owned `Cons` cells from the input list.
 
 
 
@@ -228,6 +228,9 @@ The function takes a `s` a Map from `IId` to `int` corresponding to $S$, it take
 == Result of running drop-guided reuse
 
 Applying drop-guided reuse to the map example we gives the following output:
+#figure(
+  kind: image,
+  caption: [The map function after running drop-guided reuse.],
 ```ml
 let map =
   dup map; fun xs ->
@@ -244,20 +247,56 @@ let map =
 in
 map
 ```
+)<fig:map-reuse>
+
 Two reuse-tokens are created, and we print these as `ru1 <- dropru x` where dropru drops `x` and creates the reuse token `ru1`. 
-The first reuse can happen in the `Cons` branch. The algorithm determines the size of `xs` to be 2 by matching on a `Cons` with two values. Later a new `Cons` of size 2 is created, so `xs` may be reused. The reuse-token `ru1` is therefore created and used when making the new `Cons`, instead of allocating new memory. 
+The first reuse can happen in the `Cons` branch. The algorithm determines the size of `xs` to be 2 by matching on a `Cons` with two values. Later a new `Cons` of size 2 is created, so `xs` may be reused. 
+The reuse-token `ru1` is therefore created and used when making the new `Cons`, instead of allocating new memory. 
 The second reuse happens when `xs` matches a `Nil`. Because the branch returns a `Nil`, `xs` can also be reused in this case. 
 Map can now avoid make new memory cells, and simply reuse the existing ones while mapping over the list.
 
 = Interpreter and heap semantics
 
-In @fig:heap-semantics, $sans(upright(H)) med | med e$ pairs the heap with the current expression. A heap entry $x scripts(↦)^n v$ gives the value $v$ stored at $x$ and its reference count $n$.
+Our interpreter evaluates the `IExpr` produced by Perceus and drop-guided reuse. We follow the heap semantics of #cite(<frame_limited_reuse>, form: "prose"), shown in @fig:heap-semantics. A configuration $sans(upright(H)) med | med e$ pairs the heap with the current expression. A heap entry $x scripts(↦)^n v$ gives the value $v$ stored at $x$ and its reference count $n$. The arrow $scripts(arrow.r.long)_r$ relates a configuration to the one reached after a single evaluation step. For example, in the context $"let" space x = square.stroked space "in" space e$, the hole marks the right-hand side of the binding. The evaluation rule lets that expression take a step while the body $e$ waits.
 
 #figure(
   kind: image,
   rect(inset: (x: 5pt, top: 7pt, bottom: 5pt))[#include "../figures/heap-semantics.typ"],
   caption: [Reference-counted heap semantics for $lambda^(1n)$, from Figure 5 of #cite(<frame_limited_reuse>, form: "prose").],
 ) <fig:heap-semantics>
+
+Evaluating a lambda or constructor allocates a fresh heap entry with a reference count of one. A `dup` increments the count. When we drop a reference, the current count determines which heap rule applies. If the count is greater than one, $(italic("drop")_r)$ decrements it and the value stays in the heap. If we drop the last reference, $(italic("dlam")_r)$ or $(italic("dcon")_r)$ removes the entry and introduces a `drop` for each captured reference or constructor field, respectively. Each of these drops in turn checks the count of the object it reaches.
+
+The `Cons` branch of the `map` example in @fig:map-reuse illustrates how these rules work with the instructions inserted by Perceus. Matching gives `x` and `xx` names for the head and tail of `xs`. Perceus inserts `dup xx; dup x` so the branch owns a reference to each child before `dropru xs`. If `xs` is uniquely owned, releasing its two field references leaves both children alive for `f x` and `map xx f`.
+
+The call `(dup f; f) x` from the example, shows why function application performs reference-counting operations at runtime too. Perceus inserts `dup f` because `map` needs `f` again for the recursive call. When the interpreter applies `f`, the application rule $(italic("app")_r)$ looks up the closure that `f` refers to. It duplicates each reference captured by that closure, then drops the reference to `f` consumed by this call. The function body thus owns its captured references even if the call releases the last reference to the closure.
+
+=== Implementation
+
+We represent a heap location (`Loc`) as an integer. The environment maps each normalized variable identifier (`IId`) to a location, and the heap maps each location to a `HeapEntry` holding an integer reference count (`rc`) and a value (`VClosure` or `VCon`).
+A `State` record carries the current heap (`heap`) and the next fresh location (`nextLoc`) between evaluation steps. We start with an empty heap and `nextLoc` set to zero. When a rule requires a fresh location, we store the new entry at `nextLoc` and increment the counter by one.
+
+We implement the substitutions in @fig:heap-semantics by extending the environment. For example, when `xs` matches `Cons(x, xx)`, we bind `x` and `xx` to the two field locations stored in the constructor. The fields stay at those locations.
+
+Where the heap rules introduce `dup` and `drop` steps, our interpreter performs them directly on heap locations. The `IApp` case calls `dupLoc` on each location in the closure's environment before calling `dropLoc` on the closure. The same `dropLoc` function handles the recursive drops when an entry loses its last reference.
+
+The three reuse rules at the bottom of @fig:heap-semantics describe what happens when we evaluate `r <- dropru xs`. Our function `dropReuseLoc` drops one reference to `xs` and returns the location of a token, which we bind to `r`. If `xs` is shared, its other references still need the original value, so the token contains the unit value `()`. Dropping a uniquely owned closure also produces a unit token and drops the captured references. For a uniquely owned constructor, we create a token with one fresh unit placeholder per field and drop the references to the original children. The token has its own heap location, and its `reuseTarget` records the location of the original constructor.
+
+The `ICon` case looks up the field locations and passes the indicated token to `allocWithReuse` when the constructor has a reuse annotation.
+
+#figure(
+  kind: image,
+  caption: [Implementation of the `ICon` case in our interpreter.],
+```ml
+| ICon (c, xs, ru) ->
+    let fields = xs |> List.map (fun x -> env[x])
+    match ru with
+    | None -> alloc (VCon (c, fields)) state
+    | Some r -> allocWithReuse env[r] c fields state
+```
+) <fig:interpreter-implementation>
+
+In @fig:interpreter-implementation, `allocWithReuse` consumes the token. If it has a reuse target, a reference count of one, and the same number of fields as the new constructor, we store the result at the target. Otherwise we allocate a fresh location. Our interpreter models the heap with an immutable F\# `Map`. On successful reuse, it creates a new `HeapEntry` for the result and stores it under the original integer key in an updated map. The old and new constructor values are separate F\# objects whose storage is managed by the .NET runtime. Reusing a location therefore still requires the allocation cost that updating the original constructor in place would avoid.
 
 /*
 == Materials

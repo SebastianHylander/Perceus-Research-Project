@@ -8,6 +8,8 @@ First we decided to store free variables of a let-bindings $e_2$ in the let-bind
 
 A big limitation to our implementation is the way we get the head size of variables when making reuse analysis, as it is currently only through $"match"$ we log the size of a variable. Lorenzen and Leijen also mentioned this as a limitation in their implementation and noted that more methods of determining these heap sizes could be added to increase the chance of reuse. 
 
+Our drop-guided reuse pass inserts reuse instructions, and our interpreter lets us observe when a result occupies an input constructor's location in the modeled heap. We could implement in-place reuse within the interpreter by representing constructors as mutable cells. When `dropru` finds a uniquely owned constructor, its token could retain the cell after releasing its references to the old fields. A new constructor with the same number of fields could then overwrite the tag and field slots of that cell. This would let us compare allocations with reuse enabled and disabled.
+
 == Future work
 In the future, we would like to expand this algorithm to work for a more complex language. 
 
