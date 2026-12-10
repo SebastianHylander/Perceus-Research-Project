@@ -13,6 +13,7 @@ type token =
   | LET
   | IN
   | FUN
+  | TOPFUN
   | MATCH
   | END
   | NAME of (string)
@@ -29,6 +30,7 @@ type tokenId =
     | TOKEN_LET
     | TOKEN_IN
     | TOKEN_FUN
+    | TOKEN_TOPFUN
     | TOKEN_MATCH
     | TOKEN_END
     | TOKEN_NAME
@@ -37,6 +39,7 @@ type tokenId =
 type nonTerminalId = 
     | NONTERM__startMain
     | NONTERM_Main
+    | NONTERM_TopExpr
     | NONTERM_Expr
     | NONTERM_AppExpr
     | NONTERM_Atom
@@ -61,4 +64,4 @@ val prodIdxToNonTerminal: int -> nonTerminalId
 
 /// This function gets the name of a token as a string
 val token_to_string: token -> string
-val Main : (FSharp.Text.Lexing.LexBuffer<'cty> -> token) -> FSharp.Text.Lexing.LexBuffer<'cty> -> (Expr) 
+val Main : (FSharp.Text.Lexing.LexBuffer<'cty> -> token) -> FSharp.Text.Lexing.LexBuffer<'cty> -> (TopExpr) 
