@@ -6,7 +6,7 @@ type Example = {
 }
 
 let map = """
-let map = fun xs -> fun f ->
+topfun map = fun xs -> fun f ->
     match(xs) {
         Cons(x,xx) {
             Cons (f x, map xx f)
