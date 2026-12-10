@@ -15,6 +15,7 @@ let keyword s =
     match s with
     | "match" -> MATCH
     | "fun"   -> FUN
+    | "topfun"   -> TOPFUN
     | "in"    -> IN
     | "let"   -> LET
     | "end"   -> END

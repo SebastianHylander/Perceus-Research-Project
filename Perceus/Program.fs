@@ -11,7 +11,7 @@ let run (SM(f)) =
 let runExample (example : Example) =
     let parsed = Parse.Main Lex.Token (LexBuffer<char>.FromString example.Source)
     let normalized, st = run (normalize parsed)
-    let perceusExpr = perceus normalized {borrowed = Set.empty; owned = Set.empty}
+    let perceusExpr = perceus normalized {top=Set.empty; borrowed = Set.empty; owned = Set.empty}
     let (reuseExpr, reuse_vars), reuse_st =  ReuseMonad.run (reuse Map.empty perceusExpr Map.empty)
 
     printfn "===== %s =====" example.Name

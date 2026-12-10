@@ -4,7 +4,7 @@ open Lang
 
 %token <string> NAME
 
-%token LET IN FUN MATCH END
+%token LET IN FUN TOPFUN MATCH END
 %token LPAR RPAR LBRACE RBRACE
 %token COMMA SEMICOLON RIGHTARROW EQ
 %token EOF
@@ -13,13 +13,17 @@ open Lang
 %nonassoc LPAR
 
 %start Main
-%type <Expr> Main
+%type <TopExpr> Main
 
 %%
 
 Main:
-    Expr EOF                            { $1 }
+    TopExpr EOF                            { $1 }
 ;
+
+TopExpr:
+    TOPFUN NAME EQ Expr IN TopExpr  { Fun($2, $4, $6) }
+  |  Expr                                    { Cont($1) }
 
 Expr:
     AppExpr                             { $1 }

@@ -1,6 +1,6 @@
 module Lex
 
-# 1 "Parsing/Lex.fsl"
+# 1 "Lex.fsl"
  
 open FSharp.Text.Lexing
 open Parse
@@ -18,12 +18,13 @@ let keyword s =
     match s with
     | "match" -> MATCH
     | "fun"   -> FUN
+    | "topfun"   -> TOPFUN
     | "in"    -> IN
     | "let"   -> LET
     | "end"   -> END
     | _       -> NAME s
 
-# 26 "Parsing/Lex.fs"
+# 27 "Lex.fs"
 let trans : uint16[] array = 
     [| 
     (* State 0 *)
@@ -82,105 +83,105 @@ let rec _fslex_dummy () = _fslex_dummy()
 and Token  lexbuf =
   match _fslex_tables.Interpret(7,lexbuf) with
   | 0 -> ( 
-# 25 "Parsing/Lex.fsl"
+# 26 "Lex.fsl"
                                      Token lexbuf 
-# 87 "Parsing/Lex.fs"
+# 88 "Lex.fs"
           )
   | 1 -> ( 
-# 26 "Parsing/Lex.fsl"
+# 27 "Lex.fsl"
                                      lexbuf.EndPos <- lexbuf.EndPos.NextLine; Token lexbuf 
-# 92 "Parsing/Lex.fs"
+# 93 "Lex.fs"
           )
   | 2 -> ( 
-# 28 "Parsing/Lex.fsl"
+# 29 "Lex.fsl"
                                      keyword (lexemeAsString lexbuf) 
-# 97 "Parsing/Lex.fs"
+# 98 "Lex.fs"
           )
   | 3 -> ( 
-# 29 "Parsing/Lex.fsl"
+# 30 "Lex.fsl"
                                      commentStart := lexbuf.StartPos;
                                      commentDepth := 1;
                                      SkipComment lexbuf; Token lexbuf 
-# 104 "Parsing/Lex.fs"
+# 105 "Lex.fs"
           )
   | 4 -> ( 
-# 32 "Parsing/Lex.fsl"
+# 33 "Lex.fsl"
                                      LPAR 
-# 109 "Parsing/Lex.fs"
+# 110 "Lex.fs"
           )
   | 5 -> ( 
-# 33 "Parsing/Lex.fsl"
+# 34 "Lex.fsl"
                                      RPAR 
-# 114 "Parsing/Lex.fs"
+# 115 "Lex.fs"
           )
   | 6 -> ( 
-# 34 "Parsing/Lex.fsl"
+# 35 "Lex.fsl"
                                      LBRACE 
-# 119 "Parsing/Lex.fs"
+# 120 "Lex.fs"
           )
   | 7 -> ( 
-# 35 "Parsing/Lex.fsl"
+# 36 "Lex.fsl"
                                      RBRACE 
-# 124 "Parsing/Lex.fs"
+# 125 "Lex.fs"
           )
   | 8 -> ( 
-# 36 "Parsing/Lex.fsl"
+# 37 "Lex.fsl"
                                      SEMICOLON 
-# 129 "Parsing/Lex.fs"
+# 130 "Lex.fs"
           )
   | 9 -> ( 
-# 37 "Parsing/Lex.fsl"
+# 38 "Lex.fsl"
                                      COMMA 
-# 134 "Parsing/Lex.fs"
+# 135 "Lex.fs"
           )
   | 10 -> ( 
-# 38 "Parsing/Lex.fsl"
+# 39 "Lex.fsl"
                                      EQ 
-# 139 "Parsing/Lex.fs"
+# 140 "Lex.fs"
           )
   | 11 -> ( 
-# 39 "Parsing/Lex.fsl"
+# 40 "Lex.fsl"
                                      RIGHTARROW 
-# 144 "Parsing/Lex.fs"
+# 145 "Lex.fs"
           )
   | 12 -> ( 
-# 40 "Parsing/Lex.fsl"
+# 41 "Lex.fsl"
                                      EOF 
-# 149 "Parsing/Lex.fs"
+# 150 "Lex.fs"
           )
   | 13 -> ( 
-# 41 "Parsing/Lex.fsl"
+# 42 "Lex.fsl"
                                      failwith "Lexer error: illegal symbol" 
-# 154 "Parsing/Lex.fs"
+# 155 "Lex.fs"
           )
   | _ -> failwith "Token"
 // Rule SkipComment
 and SkipComment  lexbuf =
   match _fslex_tables.Interpret(0,lexbuf) with
   | 0 -> ( 
-# 44 "Parsing/Lex.fsl"
+# 45 "Lex.fsl"
                                      commentDepth := !commentDepth - 1;
                                      if !commentDepth = 0 then ()
                                      else SkipComment lexbuf
                                    
-# 166 "Parsing/Lex.fs"
+# 167 "Lex.fs"
           )
   | 1 -> ( 
-# 48 "Parsing/Lex.fsl"
+# 49 "Lex.fsl"
                                      commentDepth := !commentDepth + 1;
                                      SkipComment lexbuf 
-# 172 "Parsing/Lex.fs"
+# 173 "Lex.fs"
           )
   | 2 -> ( 
-# 50 "Parsing/Lex.fsl"
+# 51 "Lex.fsl"
                                      failwith "Lexer error: unterminated comment" 
-# 177 "Parsing/Lex.fs"
+# 178 "Lex.fs"
           )
   | 3 -> ( 
-# 51 "Parsing/Lex.fsl"
+# 52 "Lex.fsl"
                                      SkipComment lexbuf 
-# 182 "Parsing/Lex.fs"
+# 183 "Lex.fs"
           )
   | _ -> failwith "SkipComment"
 
-# 3000000 "Parsing/Lex.fs"
+# 3000000 "Lex.fs"

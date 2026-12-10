@@ -3,7 +3,7 @@ module IExprPrint
 open Lang
 
 /// Print an intermediate expression, using source names where available.
-let iexpr_print (names : Map<int, string>) (e : IExpr) : string =
+let iexpr_print (names : Map<int, string>) (e : ITopExpr) : string =
     let name i =
         if i < 0 then "ru" + string (abs i) else
         defaultArg (Map.tryFind i names) ("var" + string i)
@@ -33,7 +33,13 @@ let iexpr_print (names : Map<int, string>) (e : IExpr) : string =
             effectParts body (sprintf "%s <- dropru %s;" (name r) (name x) :: acc)
         | _ -> List.rev acc, e
 
-    let rec go (e : IExpr) : string =
+    let rec goTop (e : ITopExpr) : string =
+        match e with
+        | IFun (x, e ,topE) -> 
+            sprintf "fun %s ->\n%s in %s" (name x) (indent (go e)) (indent (goTop topE))
+        | ICont e -> ""
+
+    and go (e : IExpr) : string =
         match e with
         | IVar x -> name x
         | ICon (c, [], ru) -> c + (ru |> Option.map (fun o -> "@" + name o ) |> Option.defaultValue "")
@@ -74,4 +80,4 @@ let iexpr_print (names : Map<int, string>) (e : IExpr) : string =
             let effects, body = effectParts e []
             String.concat " " (effects @ [go body])
 
-    go e
+    goTop e

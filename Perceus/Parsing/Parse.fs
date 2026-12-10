@@ -3,11 +3,11 @@ module Parse
 #nowarn "64";; // turn off warnings that type variables used in production annotations are instantiated to concrete type
 open FSharp.Text.Lexing
 open FSharp.Text.Parsing.ParseHelpers
-# 1 "Parsing/Parse.fsy"
+# 1 "Parse.fsy"
 
 open Lang
 
-# 10 "Parsing/Parse.fs"
+# 10 "Parse.fs"
 // This type is the type of tokens accepted by the parser
 type token = 
   | EOF
@@ -22,6 +22,7 @@ type token =
   | LET
   | IN
   | FUN
+  | TOPFUN
   | MATCH
   | END
   | NAME of (string)
@@ -39,6 +40,7 @@ type tokenId =
     | TOKEN_LET
     | TOKEN_IN
     | TOKEN_FUN
+    | TOKEN_TOPFUN
     | TOKEN_MATCH
     | TOKEN_END
     | TOKEN_NAME
@@ -48,6 +50,7 @@ type tokenId =
 type nonTerminalId = 
     | NONTERM__startMain
     | NONTERM_Main
+    | NONTERM_TopExpr
     | NONTERM_Expr
     | NONTERM_AppExpr
     | NONTERM_Atom
@@ -77,9 +80,10 @@ let tagOfToken (t:token) =
   | LET  -> 9 
   | IN  -> 10 
   | FUN  -> 11 
-  | MATCH  -> 12 
-  | END  -> 13 
-  | NAME _ -> 14 
+  | TOPFUN  -> 12 
+  | MATCH  -> 13 
+  | END  -> 14 
+  | NAME _ -> 15 
 
 // This function maps integer indexes to symbolic token ids
 let tokenTagToTokenId (tokenIdx:int) = 
@@ -96,11 +100,12 @@ let tokenTagToTokenId (tokenIdx:int) =
   | 9 -> TOKEN_LET 
   | 10 -> TOKEN_IN 
   | 11 -> TOKEN_FUN 
-  | 12 -> TOKEN_MATCH 
-  | 13 -> TOKEN_END 
-  | 14 -> TOKEN_NAME 
-  | 17 -> TOKEN_end_of_input
-  | 15 -> TOKEN_error
+  | 12 -> TOKEN_TOPFUN 
+  | 13 -> TOKEN_MATCH 
+  | 14 -> TOKEN_END 
+  | 15 -> TOKEN_NAME 
+  | 18 -> TOKEN_end_of_input
+  | 16 -> TOKEN_error
   | _ -> failwith "tokenTagToTokenId: bad token"
 
 /// This function maps production indexes returned in syntax errors to strings representing the non terminal that would be produced by that production
@@ -108,41 +113,43 @@ let prodIdxToNonTerminal (prodIdx:int) =
   match prodIdx with
     | 0 -> NONTERM__startMain 
     | 1 -> NONTERM_Main 
-    | 2 -> NONTERM_Expr 
-    | 3 -> NONTERM_Expr 
+    | 2 -> NONTERM_TopExpr 
+    | 3 -> NONTERM_TopExpr 
     | 4 -> NONTERM_Expr 
     | 5 -> NONTERM_Expr 
-    | 6 -> NONTERM_AppExpr 
-    | 7 -> NONTERM_AppExpr 
-    | 8 -> NONTERM_Atom 
-    | 9 -> NONTERM_Atom 
+    | 6 -> NONTERM_Expr 
+    | 7 -> NONTERM_Expr 
+    | 8 -> NONTERM_AppExpr 
+    | 9 -> NONTERM_AppExpr 
     | 10 -> NONTERM_Atom 
     | 11 -> NONTERM_Atom 
-    | 12 -> NONTERM_ArgList 
-    | 13 -> NONTERM_ArgList 
-    | 14 -> NONTERM_LetExpr 
-    | 15 -> NONTERM_FunExpr 
-    | 16 -> NONTERM_MatchExpr 
-    | 17 -> NONTERM_MatchExpr 
-    | 18 -> NONTERM_Branches 
-    | 19 -> NONTERM_Branches 
-    | 20 -> NONTERM_Branch 
-    | 21 -> NONTERM_Branch 
-    | 22 -> NONTERM_Pattern 
-    | 23 -> NONTERM_Pattern 
+    | 12 -> NONTERM_Atom 
+    | 13 -> NONTERM_Atom 
+    | 14 -> NONTERM_ArgList 
+    | 15 -> NONTERM_ArgList 
+    | 16 -> NONTERM_LetExpr 
+    | 17 -> NONTERM_FunExpr 
+    | 18 -> NONTERM_MatchExpr 
+    | 19 -> NONTERM_MatchExpr 
+    | 20 -> NONTERM_Branches 
+    | 21 -> NONTERM_Branches 
+    | 22 -> NONTERM_Branch 
+    | 23 -> NONTERM_Branch 
     | 24 -> NONTERM_Pattern 
-    | 25 -> NONTERM_PatternArgs 
-    | 26 -> NONTERM_PatternArgs 
-    | 27 -> NONTERM_BranchBody 
-    | 28 -> NONTERM_BranchBody 
+    | 25 -> NONTERM_Pattern 
+    | 26 -> NONTERM_Pattern 
+    | 27 -> NONTERM_PatternArgs 
+    | 28 -> NONTERM_PatternArgs 
     | 29 -> NONTERM_BranchBody 
     | 30 -> NONTERM_BranchBody 
-    | 31 -> NONTERM_Block 
-    | 32 -> NONTERM_Block 
+    | 31 -> NONTERM_BranchBody 
+    | 32 -> NONTERM_BranchBody 
+    | 33 -> NONTERM_Block 
+    | 34 -> NONTERM_Block 
     | _ -> failwith "prodIdxToNonTerminal: bad production index"
 
-let _fsyacc_endOfInputTag = 17 
-let _fsyacc_tagOfErrorTerminal = 15
+let _fsyacc_endOfInputTag = 18 
+let _fsyacc_tagOfErrorTerminal = 16
 
 // This function gets the name of a token as a string
 let token_to_string (t:token) = 
@@ -159,6 +166,7 @@ let token_to_string (t:token) =
   | LET  -> "LET" 
   | IN  -> "IN" 
   | FUN  -> "FUN" 
+  | TOPFUN  -> "TOPFUN" 
   | MATCH  -> "MATCH" 
   | END  -> "END" 
   | NAME _ -> "NAME" 
@@ -178,176 +186,201 @@ let _fsyacc_dataOfToken (t:token) =
   | LET  -> (null : System.Object) 
   | IN  -> (null : System.Object) 
   | FUN  -> (null : System.Object) 
+  | TOPFUN  -> (null : System.Object) 
   | MATCH  -> (null : System.Object) 
   | END  -> (null : System.Object) 
   | NAME _fsyacc_x -> Microsoft.FSharp.Core.Operators.box _fsyacc_x 
-let _fsyacc_gotos = [| 0us;65535us;1us;65535us;0us;1us;9us;65535us;0us;2us;11us;18us;15us;16us;19us;18us;23us;24us;25us;26us;30us;31us;33us;34us;58us;59us;9us;65535us;0us;4us;11us;4us;15us;4us;19us;4us;23us;4us;25us;4us;30us;4us;33us;4us;58us;4us;12us;65535us;0us;8us;4us;9us;11us;8us;15us;8us;19us;8us;23us;8us;25us;8us;30us;8us;33us;8us;42us;57us;43us;57us;58us;8us;2us;65535us;11us;13us;19us;20us;11us;65535us;0us;5us;11us;5us;15us;5us;19us;5us;23us;5us;25us;5us;30us;5us;33us;5us;42us;55us;43us;55us;58us;5us;9us;65535us;0us;6us;11us;6us;15us;6us;19us;6us;23us;6us;25us;6us;30us;6us;33us;6us;58us;6us;11us;65535us;0us;7us;11us;7us;15us;7us;19us;7us;23us;7us;25us;7us;30us;7us;33us;7us;42us;56us;43us;56us;58us;7us;2us;65535us;36us;38us;40us;41us;2us;65535us;36us;40us;40us;40us;2us;65535us;36us;42us;40us;42us;2us;65535us;47us;49us;52us;53us;2us;65535us;42us;45us;43us;44us;2us;65535us;42us;54us;43us;54us;|]
-let _fsyacc_sparseGotoTableRowOffsets = [|0us;1us;3us;13us;23us;36us;39us;51us;61us;73us;76us;79us;82us;85us;88us;|]
-let _fsyacc_stateToProdIdxsTableElements = [| 1us;0us;1us;0us;1us;1us;1us;1us;2us;2us;7us;1us;3us;1us;4us;1us;5us;1us;6us;1us;7us;3us;8us;9us;10us;2us;9us;10us;1us;9us;1us;10us;1us;10us;1us;11us;1us;11us;1us;11us;2us;12us;13us;1us;13us;1us;13us;1us;14us;1us;14us;1us;14us;1us;14us;1us;14us;1us;14us;1us;14us;1us;15us;1us;15us;1us;15us;1us;15us;2us;16us;17us;2us;16us;17us;2us;16us;17us;2us;16us;17us;2us;16us;17us;1us;16us;1us;17us;1us;17us;2us;18us;19us;1us;19us;2us;20us;21us;1us;20us;1us;20us;1us;21us;3us;22us;23us;24us;2us;23us;24us;1us;23us;1us;24us;1us;24us;2us;25us;26us;1us;26us;1us;26us;1us;27us;1us;28us;1us;29us;1us;30us;2us;31us;32us;2us;31us;32us;1us;31us;1us;32us;1us;32us;|]
-let _fsyacc_stateToProdIdxsTableRowOffsets = [|0us;2us;4us;6us;8us;11us;13us;15us;17us;19us;21us;25us;28us;30us;32us;34us;36us;38us;40us;43us;45us;47us;49us;51us;53us;55us;57us;59us;61us;63us;65us;67us;69us;72us;75us;78us;81us;84us;86us;88us;90us;93us;95us;98us;100us;102us;104us;108us;111us;113us;115us;117us;120us;122us;124us;126us;128us;130us;132us;135us;138us;140us;142us;|]
-let _fsyacc_action_rows = 63
-let _fsyacc_actionTableElements = [|5us;32768us;5us;15us;9us;21us;11us;28us;12us;32us;14us;10us;0us;49152us;1us;32768us;0us;3us;0us;16385us;2us;16386us;5us;15us;14us;10us;0us;16387us;0us;16388us;0us;16389us;0us;16390us;0us;16391us;1us;16392us;5us;11us;6us;32768us;5us;15us;6us;12us;9us;21us;11us;28us;12us;32us;14us;10us;0us;16393us;1us;32768us;6us;14us;0us;16394us;5us;32768us;5us;15us;9us;21us;11us;28us;12us;32us;14us;10us;1us;32768us;6us;17us;0us;16395us;1us;16396us;1us;19us;5us;32768us;5us;15us;9us;21us;11us;28us;12us;32us;14us;10us;0us;16397us;1us;32768us;14us;22us;1us;32768us;4us;23us;5us;32768us;5us;15us;9us;21us;11us;28us;12us;32us;14us;10us;1us;32768us;10us;25us;5us;32768us;5us;15us;9us;21us;11us;28us;12us;32us;14us;10us;1us;32768us;13us;27us;0us;16398us;1us;32768us;14us;29us;1us;32768us;3us;30us;5us;32768us;5us;15us;9us;21us;11us;28us;12us;32us;14us;10us;0us;16399us;1us;32768us;5us;33us;5us;32768us;5us;15us;9us;21us;11us;28us;12us;32us;14us;10us;1us;32768us;6us;35us;1us;32768us;7us;36us;2us;32768us;8us;37us;14us;46us;0us;16400us;1us;32768us;8us;39us;0us;16401us;1us;16402us;14us;46us;0us;16403us;6us;32768us;3us;43us;5us;15us;7us;58us;9us;21us;12us;32us;14us;10us;5us;32768us;5us;15us;7us;58us;9us;21us;12us;32us;14us;10us;0us;16404us;0us;16405us;1us;16406us;5us;47us;2us;32768us;6us;48us;14us;51us;0us;16407us;1us;32768us;6us;50us;0us;16408us;1us;16409us;1us;52us;1us;32768us;14us;51us;0us;16410us;0us;16411us;0us;16412us;0us;16413us;0us;16414us;5us;32768us;5us;15us;9us;21us;11us;28us;12us;32us;14us;10us;2us;32768us;2us;61us;8us;60us;0us;16415us;1us;32768us;8us;62us;0us;16416us;|]
-let _fsyacc_actionTableRowOffsets = [|0us;6us;7us;9us;10us;13us;14us;15us;16us;17us;18us;20us;27us;28us;30us;31us;37us;39us;40us;42us;48us;49us;51us;53us;59us;61us;67us;69us;70us;72us;74us;80us;81us;83us;89us;91us;93us;96us;97us;99us;100us;102us;103us;110us;116us;117us;118us;120us;123us;124us;126us;127us;129us;131us;132us;133us;134us;135us;136us;142us;145us;146us;148us;|]
-let _fsyacc_reductionSymbolCounts = [|1us;2us;1us;1us;1us;1us;1us;2us;1us;3us;4us;3us;1us;3us;7us;4us;6us;7us;1us;2us;3us;2us;1us;3us;4us;1us;3us;1us;1us;1us;1us;3us;4us;|]
-let _fsyacc_productionToNonTerminalTable = [|0us;1us;2us;2us;2us;2us;3us;3us;4us;4us;4us;4us;5us;5us;6us;7us;8us;8us;9us;9us;10us;10us;11us;11us;11us;12us;12us;13us;13us;13us;13us;14us;14us;|]
-let _fsyacc_immediateActions = [|65535us;49152us;65535us;16385us;65535us;16387us;16388us;16389us;16390us;16391us;65535us;65535us;16393us;65535us;16394us;65535us;65535us;16395us;65535us;65535us;16397us;65535us;65535us;65535us;65535us;65535us;65535us;16398us;65535us;65535us;65535us;16399us;65535us;65535us;65535us;65535us;65535us;16400us;65535us;16401us;65535us;16403us;65535us;65535us;16404us;16405us;65535us;65535us;16407us;65535us;16408us;65535us;65535us;16410us;16411us;16412us;16413us;16414us;65535us;65535us;16415us;65535us;16416us;|]
+let _fsyacc_gotos = [| 0us;65535us;1us;65535us;0us;1us;2us;65535us;0us;2us;8us;9us;11us;65535us;0us;10us;6us;7us;8us;10us;18us;25us;22us;23us;26us;25us;30us;31us;32us;33us;37us;38us;40us;41us;65us;66us;11us;65535us;0us;11us;6us;11us;8us;11us;18us;11us;22us;11us;26us;11us;30us;11us;32us;11us;37us;11us;40us;11us;65us;11us;14us;65535us;0us;15us;6us;15us;8us;15us;11us;16us;18us;15us;22us;15us;26us;15us;30us;15us;32us;15us;37us;15us;40us;15us;49us;64us;50us;64us;65us;15us;2us;65535us;18us;20us;26us;27us;13us;65535us;0us;12us;6us;12us;8us;12us;18us;12us;22us;12us;26us;12us;30us;12us;32us;12us;37us;12us;40us;12us;49us;62us;50us;62us;65us;12us;11us;65535us;0us;13us;6us;13us;8us;13us;18us;13us;22us;13us;26us;13us;30us;13us;32us;13us;37us;13us;40us;13us;65us;13us;13us;65535us;0us;14us;6us;14us;8us;14us;18us;14us;22us;14us;26us;14us;30us;14us;32us;14us;37us;14us;40us;14us;49us;63us;50us;63us;65us;14us;2us;65535us;43us;45us;47us;48us;2us;65535us;43us;47us;47us;47us;2us;65535us;43us;49us;47us;49us;2us;65535us;54us;56us;59us;60us;2us;65535us;49us;52us;50us;51us;2us;65535us;49us;61us;50us;61us;|]
+let _fsyacc_sparseGotoTableRowOffsets = [|0us;1us;3us;6us;18us;30us;45us;48us;62us;74us;88us;91us;94us;97us;100us;103us;|]
+let _fsyacc_stateToProdIdxsTableElements = [| 1us;0us;1us;0us;1us;1us;1us;1us;1us;2us;1us;2us;1us;2us;1us;2us;1us;2us;1us;2us;1us;3us;2us;4us;9us;1us;5us;1us;6us;1us;7us;1us;8us;1us;9us;3us;10us;11us;12us;2us;11us;12us;1us;11us;1us;12us;1us;12us;1us;13us;1us;13us;1us;13us;2us;14us;15us;1us;15us;1us;15us;1us;16us;1us;16us;1us;16us;1us;16us;1us;16us;1us;16us;1us;16us;1us;17us;1us;17us;1us;17us;1us;17us;2us;18us;19us;2us;18us;19us;2us;18us;19us;2us;18us;19us;2us;18us;19us;1us;18us;1us;19us;1us;19us;2us;20us;21us;1us;21us;2us;22us;23us;1us;22us;1us;22us;1us;23us;3us;24us;25us;26us;2us;25us;26us;1us;25us;1us;26us;1us;26us;2us;27us;28us;1us;28us;1us;28us;1us;29us;1us;30us;1us;31us;1us;32us;2us;33us;34us;2us;33us;34us;1us;33us;1us;34us;1us;34us;|]
+let _fsyacc_stateToProdIdxsTableRowOffsets = [|0us;2us;4us;6us;8us;10us;12us;14us;16us;18us;20us;22us;25us;27us;29us;31us;33us;35us;39us;42us;44us;46us;48us;50us;52us;54us;57us;59us;61us;63us;65us;67us;69us;71us;73us;75us;77us;79us;81us;83us;86us;89us;92us;95us;98us;100us;102us;104us;107us;109us;112us;114us;116us;118us;122us;125us;127us;129us;131us;134us;136us;138us;140us;142us;144us;146us;149us;152us;154us;156us;|]
+let _fsyacc_action_rows = 70
+let _fsyacc_actionTableElements = [|6us;32768us;5us;22us;9us;28us;11us;35us;12us;4us;13us;39us;15us;17us;0us;49152us;1us;32768us;0us;3us;0us;16385us;1us;32768us;15us;5us;1us;32768us;4us;6us;5us;32768us;5us;22us;9us;28us;11us;35us;13us;39us;15us;17us;1us;32768us;10us;8us;6us;32768us;5us;22us;9us;28us;11us;35us;12us;4us;13us;39us;15us;17us;0us;16386us;0us;16387us;2us;16388us;5us;22us;15us;17us;0us;16389us;0us;16390us;0us;16391us;0us;16392us;0us;16393us;1us;16394us;5us;18us;6us;32768us;5us;22us;6us;19us;9us;28us;11us;35us;13us;39us;15us;17us;0us;16395us;1us;32768us;6us;21us;0us;16396us;5us;32768us;5us;22us;9us;28us;11us;35us;13us;39us;15us;17us;1us;32768us;6us;24us;0us;16397us;1us;16398us;1us;26us;5us;32768us;5us;22us;9us;28us;11us;35us;13us;39us;15us;17us;0us;16399us;1us;32768us;15us;29us;1us;32768us;4us;30us;5us;32768us;5us;22us;9us;28us;11us;35us;13us;39us;15us;17us;1us;32768us;10us;32us;5us;32768us;5us;22us;9us;28us;11us;35us;13us;39us;15us;17us;1us;32768us;14us;34us;0us;16400us;1us;32768us;15us;36us;1us;32768us;3us;37us;5us;32768us;5us;22us;9us;28us;11us;35us;13us;39us;15us;17us;0us;16401us;1us;32768us;5us;40us;5us;32768us;5us;22us;9us;28us;11us;35us;13us;39us;15us;17us;1us;32768us;6us;42us;1us;32768us;7us;43us;2us;32768us;8us;44us;15us;53us;0us;16402us;1us;32768us;8us;46us;0us;16403us;1us;16404us;15us;53us;0us;16405us;6us;32768us;3us;50us;5us;22us;7us;65us;9us;28us;13us;39us;15us;17us;5us;32768us;5us;22us;7us;65us;9us;28us;13us;39us;15us;17us;0us;16406us;0us;16407us;1us;16408us;5us;54us;2us;32768us;6us;55us;15us;58us;0us;16409us;1us;32768us;6us;57us;0us;16410us;1us;16411us;1us;59us;1us;32768us;15us;58us;0us;16412us;0us;16413us;0us;16414us;0us;16415us;0us;16416us;5us;32768us;5us;22us;9us;28us;11us;35us;13us;39us;15us;17us;2us;32768us;2us;68us;8us;67us;0us;16417us;1us;32768us;8us;69us;0us;16418us;|]
+let _fsyacc_actionTableRowOffsets = [|0us;7us;8us;10us;11us;13us;15us;21us;23us;30us;31us;32us;35us;36us;37us;38us;39us;40us;42us;49us;50us;52us;53us;59us;61us;62us;64us;70us;71us;73us;75us;81us;83us;89us;91us;92us;94us;96us;102us;103us;105us;111us;113us;115us;118us;119us;121us;122us;124us;125us;132us;138us;139us;140us;142us;145us;146us;148us;149us;151us;153us;154us;155us;156us;157us;158us;164us;167us;168us;170us;|]
+let _fsyacc_reductionSymbolCounts = [|1us;2us;6us;1us;1us;1us;1us;1us;1us;2us;1us;3us;4us;3us;1us;3us;7us;4us;6us;7us;1us;2us;3us;2us;1us;3us;4us;1us;3us;1us;1us;1us;1us;3us;4us;|]
+let _fsyacc_productionToNonTerminalTable = [|0us;1us;2us;2us;3us;3us;3us;3us;4us;4us;5us;5us;5us;5us;6us;6us;7us;8us;9us;9us;10us;10us;11us;11us;12us;12us;12us;13us;13us;14us;14us;14us;14us;15us;15us;|]
+let _fsyacc_immediateActions = [|65535us;49152us;65535us;16385us;65535us;65535us;65535us;65535us;65535us;16386us;16387us;65535us;16389us;16390us;16391us;16392us;16393us;65535us;65535us;16395us;65535us;16396us;65535us;65535us;16397us;65535us;65535us;16399us;65535us;65535us;65535us;65535us;65535us;65535us;16400us;65535us;65535us;65535us;16401us;65535us;65535us;65535us;65535us;65535us;16402us;65535us;16403us;65535us;16405us;65535us;65535us;16406us;16407us;65535us;65535us;16409us;65535us;16410us;65535us;65535us;16412us;16413us;16414us;16415us;16416us;65535us;65535us;16417us;65535us;16418us;|]
 let _fsyacc_reductions = lazy [|
-# 195 "Parsing/Parse.fs"
+# 204 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
-            let _1 = parseState.GetInput(1) :?> Expr in
+            let _1 = parseState.GetInput(1) :?> TopExpr in
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
                       raise (FSharp.Text.Parsing.Accept(Microsoft.FSharp.Core.Operators.box _1))
                    )
                  : 'gentype__startMain));
-# 204 "Parsing/Parse.fs"
+# 213 "Parse.fs"
+        (fun (parseState : FSharp.Text.Parsing.IParseState) ->
+            let _1 = parseState.GetInput(1) :?> 'gentype_TopExpr in
+            Microsoft.FSharp.Core.Operators.box
+                (
+                   (
+# 21 "Parse.fsy"
+                                                                  _1 
+                   )
+# 21 "Parse.fsy"
+                 : TopExpr));
+# 224 "Parse.fs"
+        (fun (parseState : FSharp.Text.Parsing.IParseState) ->
+            let _2 = parseState.GetInput(2) :?> string in
+            let _4 = parseState.GetInput(4) :?> 'gentype_Expr in
+            let _6 = parseState.GetInput(6) :?> 'gentype_TopExpr in
+            Microsoft.FSharp.Core.Operators.box
+                (
+                   (
+# 25 "Parse.fsy"
+                                                           Fun(_2, _4, _6) 
+                   )
+# 25 "Parse.fsy"
+                 : 'gentype_TopExpr));
+# 237 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
             let _1 = parseState.GetInput(1) :?> 'gentype_Expr in
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
-# 21 "Parsing/Parse.fsy"
-                                                               _1 
+# 26 "Parse.fsy"
+                                                                    Cont(_1) 
                    )
-# 21 "Parsing/Parse.fsy"
-                 : Expr));
-# 215 "Parsing/Parse.fs"
+# 26 "Parse.fsy"
+                 : 'gentype_TopExpr));
+# 248 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
             let _1 = parseState.GetInput(1) :?> 'gentype_AppExpr in
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
-# 25 "Parsing/Parse.fsy"
+# 29 "Parse.fsy"
                                                                _1 
                    )
-# 25 "Parsing/Parse.fsy"
+# 29 "Parse.fsy"
                  : 'gentype_Expr));
-# 226 "Parsing/Parse.fs"
+# 259 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
             let _1 = parseState.GetInput(1) :?> 'gentype_LetExpr in
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
-# 26 "Parsing/Parse.fsy"
+# 30 "Parse.fsy"
                                                                _1 
                    )
-# 26 "Parsing/Parse.fsy"
+# 30 "Parse.fsy"
                  : 'gentype_Expr));
-# 237 "Parsing/Parse.fs"
+# 270 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
             let _1 = parseState.GetInput(1) :?> 'gentype_FunExpr in
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
-# 27 "Parsing/Parse.fsy"
+# 31 "Parse.fsy"
                                                                _1 
                    )
-# 27 "Parsing/Parse.fsy"
+# 31 "Parse.fsy"
                  : 'gentype_Expr));
-# 248 "Parsing/Parse.fs"
+# 281 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
             let _1 = parseState.GetInput(1) :?> 'gentype_MatchExpr in
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
-# 28 "Parsing/Parse.fsy"
+# 32 "Parse.fsy"
                                                                _1 
                    )
-# 28 "Parsing/Parse.fsy"
+# 32 "Parse.fsy"
                  : 'gentype_Expr));
-# 259 "Parsing/Parse.fs"
+# 292 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
             let _1 = parseState.GetInput(1) :?> 'gentype_Atom in
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
-# 32 "Parsing/Parse.fsy"
+# 36 "Parse.fsy"
                                                                _1 
                    )
-# 32 "Parsing/Parse.fsy"
+# 36 "Parse.fsy"
                  : 'gentype_AppExpr));
-# 270 "Parsing/Parse.fs"
+# 303 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
             let _1 = parseState.GetInput(1) :?> 'gentype_AppExpr in
             let _2 = parseState.GetInput(2) :?> 'gentype_Atom in
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
-# 33 "Parsing/Parse.fsy"
+# 37 "Parse.fsy"
                                                                App(_1, _2) 
                    )
-# 33 "Parsing/Parse.fsy"
+# 37 "Parse.fsy"
                  : 'gentype_AppExpr));
-# 282 "Parsing/Parse.fs"
+# 315 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
             let _1 = parseState.GetInput(1) :?> string in
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
-# 37 "Parsing/Parse.fsy"
+# 41 "Parse.fsy"
                                                                Var _1 
                    )
-# 37 "Parsing/Parse.fsy"
+# 41 "Parse.fsy"
                  : 'gentype_Atom));
-# 293 "Parsing/Parse.fs"
+# 326 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
             let _1 = parseState.GetInput(1) :?> string in
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
-# 38 "Parsing/Parse.fsy"
+# 42 "Parse.fsy"
                                                                Con(_1, []) 
                    )
-# 38 "Parsing/Parse.fsy"
+# 42 "Parse.fsy"
                  : 'gentype_Atom));
-# 304 "Parsing/Parse.fs"
+# 337 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
             let _1 = parseState.GetInput(1) :?> string in
             let _3 = parseState.GetInput(3) :?> 'gentype_ArgList in
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
-# 39 "Parsing/Parse.fsy"
+# 43 "Parse.fsy"
                                                                Con(_1, _3) 
                    )
-# 39 "Parsing/Parse.fsy"
+# 43 "Parse.fsy"
                  : 'gentype_Atom));
-# 316 "Parsing/Parse.fs"
+# 349 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
             let _2 = parseState.GetInput(2) :?> 'gentype_Expr in
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
-# 40 "Parsing/Parse.fsy"
+# 44 "Parse.fsy"
                                                                _2 
                    )
-# 40 "Parsing/Parse.fsy"
+# 44 "Parse.fsy"
                  : 'gentype_Atom));
-# 327 "Parsing/Parse.fs"
+# 360 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
             let _1 = parseState.GetInput(1) :?> 'gentype_Expr in
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
-# 44 "Parsing/Parse.fsy"
+# 48 "Parse.fsy"
                                                                [_1] 
                    )
-# 44 "Parsing/Parse.fsy"
+# 48 "Parse.fsy"
                  : 'gentype_ArgList));
-# 338 "Parsing/Parse.fs"
+# 371 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
             let _1 = parseState.GetInput(1) :?> 'gentype_Expr in
             let _3 = parseState.GetInput(3) :?> 'gentype_ArgList in
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
-# 45 "Parsing/Parse.fsy"
+# 49 "Parse.fsy"
                                                                _1 :: _3 
                    )
-# 45 "Parsing/Parse.fsy"
+# 49 "Parse.fsy"
                  : 'gentype_ArgList));
-# 350 "Parsing/Parse.fs"
+# 383 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
             let _2 = parseState.GetInput(2) :?> string in
             let _4 = parseState.GetInput(4) :?> 'gentype_Expr in
@@ -355,218 +388,218 @@ let _fsyacc_reductions = lazy [|
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
-# 49 "Parsing/Parse.fsy"
+# 53 "Parse.fsy"
                                                                Let(_2, _4, _6) 
                    )
-# 49 "Parsing/Parse.fsy"
+# 53 "Parse.fsy"
                  : 'gentype_LetExpr));
-# 363 "Parsing/Parse.fs"
+# 396 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
             let _2 = parseState.GetInput(2) :?> string in
             let _4 = parseState.GetInput(4) :?> 'gentype_Expr in
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
-# 53 "Parsing/Parse.fsy"
+# 57 "Parse.fsy"
                                                                Lam(_2, _4) 
                    )
-# 53 "Parsing/Parse.fsy"
+# 57 "Parse.fsy"
                  : 'gentype_FunExpr));
-# 375 "Parsing/Parse.fs"
+# 408 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
             let _3 = parseState.GetInput(3) :?> 'gentype_Expr in
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
-# 57 "Parsing/Parse.fsy"
+# 61 "Parse.fsy"
                                                                Match(_3, []) 
                    )
-# 57 "Parsing/Parse.fsy"
+# 61 "Parse.fsy"
                  : 'gentype_MatchExpr));
-# 386 "Parsing/Parse.fs"
+# 419 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
             let _3 = parseState.GetInput(3) :?> 'gentype_Expr in
             let _6 = parseState.GetInput(6) :?> 'gentype_Branches in
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
-# 59 "Parsing/Parse.fsy"
+# 63 "Parse.fsy"
                                                                Match(_3, _6) 
                    )
-# 59 "Parsing/Parse.fsy"
+# 63 "Parse.fsy"
                  : 'gentype_MatchExpr));
-# 398 "Parsing/Parse.fs"
+# 431 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
             let _1 = parseState.GetInput(1) :?> 'gentype_Branch in
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
-# 63 "Parsing/Parse.fsy"
+# 67 "Parse.fsy"
                                                                [_1] 
                    )
-# 63 "Parsing/Parse.fsy"
+# 67 "Parse.fsy"
                  : 'gentype_Branches));
-# 409 "Parsing/Parse.fs"
+# 442 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
             let _1 = parseState.GetInput(1) :?> 'gentype_Branch in
             let _2 = parseState.GetInput(2) :?> 'gentype_Branches in
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
-# 64 "Parsing/Parse.fsy"
+# 68 "Parse.fsy"
                                                                _1 :: _2 
                    )
-# 64 "Parsing/Parse.fsy"
+# 68 "Parse.fsy"
                  : 'gentype_Branches));
-# 421 "Parsing/Parse.fs"
+# 454 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
             let _1 = parseState.GetInput(1) :?> 'gentype_Pattern in
             let _3 = parseState.GetInput(3) :?> 'gentype_BranchBody in
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
-# 68 "Parsing/Parse.fsy"
+# 72 "Parse.fsy"
                                                                (_1, _3) 
                    )
-# 68 "Parsing/Parse.fsy"
+# 72 "Parse.fsy"
                  : 'gentype_Branch));
-# 433 "Parsing/Parse.fs"
+# 466 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
             let _1 = parseState.GetInput(1) :?> 'gentype_Pattern in
             let _2 = parseState.GetInput(2) :?> 'gentype_BranchBody in
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
-# 69 "Parsing/Parse.fsy"
+# 73 "Parse.fsy"
                                                                (_1, _2) 
                    )
-# 69 "Parsing/Parse.fsy"
+# 73 "Parse.fsy"
                  : 'gentype_Branch));
-# 445 "Parsing/Parse.fs"
+# 478 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
             let _1 = parseState.GetInput(1) :?> string in
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
-# 73 "Parsing/Parse.fsy"
+# 77 "Parse.fsy"
                                                                (_1, []) 
                    )
-# 73 "Parsing/Parse.fsy"
+# 77 "Parse.fsy"
                  : 'gentype_Pattern));
-# 456 "Parsing/Parse.fs"
+# 489 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
             let _1 = parseState.GetInput(1) :?> string in
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
-# 74 "Parsing/Parse.fsy"
+# 78 "Parse.fsy"
                                                                (_1, []) 
                    )
-# 74 "Parsing/Parse.fsy"
+# 78 "Parse.fsy"
                  : 'gentype_Pattern));
-# 467 "Parsing/Parse.fs"
+# 500 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
             let _1 = parseState.GetInput(1) :?> string in
             let _3 = parseState.GetInput(3) :?> 'gentype_PatternArgs in
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
-# 75 "Parsing/Parse.fsy"
+# 79 "Parse.fsy"
                                                                (_1, _3) 
                    )
-# 75 "Parsing/Parse.fsy"
+# 79 "Parse.fsy"
                  : 'gentype_Pattern));
-# 479 "Parsing/Parse.fs"
+# 512 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
             let _1 = parseState.GetInput(1) :?> string in
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
-# 79 "Parsing/Parse.fsy"
+# 83 "Parse.fsy"
                                                                [_1] 
                    )
-# 79 "Parsing/Parse.fsy"
+# 83 "Parse.fsy"
                  : 'gentype_PatternArgs));
-# 490 "Parsing/Parse.fs"
+# 523 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
             let _1 = parseState.GetInput(1) :?> string in
             let _3 = parseState.GetInput(3) :?> 'gentype_PatternArgs in
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
-# 80 "Parsing/Parse.fsy"
+# 84 "Parse.fsy"
                                                                _1 :: _3 
                    )
-# 80 "Parsing/Parse.fsy"
+# 84 "Parse.fsy"
                  : 'gentype_PatternArgs));
-# 502 "Parsing/Parse.fs"
+# 535 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
             let _1 = parseState.GetInput(1) :?> 'gentype_Block in
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
-# 84 "Parsing/Parse.fsy"
+# 88 "Parse.fsy"
                                                                _1 
                    )
-# 84 "Parsing/Parse.fsy"
+# 88 "Parse.fsy"
                  : 'gentype_BranchBody));
-# 513 "Parsing/Parse.fs"
+# 546 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
             let _1 = parseState.GetInput(1) :?> 'gentype_LetExpr in
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
-# 85 "Parsing/Parse.fsy"
+# 89 "Parse.fsy"
                                                                _1 
                    )
-# 85 "Parsing/Parse.fsy"
+# 89 "Parse.fsy"
                  : 'gentype_BranchBody));
-# 524 "Parsing/Parse.fs"
+# 557 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
             let _1 = parseState.GetInput(1) :?> 'gentype_MatchExpr in
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
-# 86 "Parsing/Parse.fsy"
+# 90 "Parse.fsy"
                                                                _1 
                    )
-# 86 "Parsing/Parse.fsy"
+# 90 "Parse.fsy"
                  : 'gentype_BranchBody));
-# 535 "Parsing/Parse.fs"
+# 568 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
             let _1 = parseState.GetInput(1) :?> 'gentype_Atom in
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
-# 87 "Parsing/Parse.fsy"
+# 91 "Parse.fsy"
                                                                _1 
                    )
-# 87 "Parsing/Parse.fsy"
+# 91 "Parse.fsy"
                  : 'gentype_BranchBody));
-# 546 "Parsing/Parse.fs"
+# 579 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
             let _2 = parseState.GetInput(2) :?> 'gentype_Expr in
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
-# 91 "Parsing/Parse.fsy"
+# 95 "Parse.fsy"
                                                                _2 
                    )
-# 91 "Parsing/Parse.fsy"
+# 95 "Parse.fsy"
                  : 'gentype_Block));
-# 557 "Parsing/Parse.fs"
+# 590 "Parse.fs"
         (fun (parseState : FSharp.Text.Parsing.IParseState) ->
             let _2 = parseState.GetInput(2) :?> 'gentype_Expr in
             Microsoft.FSharp.Core.Operators.box
                 (
                    (
-# 92 "Parsing/Parse.fsy"
+# 96 "Parse.fsy"
                                                                _2 
                    )
-# 92 "Parsing/Parse.fsy"
+# 96 "Parse.fsy"
                  : 'gentype_Block));
 |]
-# 569 "Parsing/Parse.fs"
+# 602 "Parse.fs"
 let tables : FSharp.Text.Parsing.Tables<_> = 
   { reductions = _fsyacc_reductions.Value;
     endOfInputTag = _fsyacc_endOfInputTag;
@@ -585,8 +618,8 @@ let tables : FSharp.Text.Parsing.Tables<_> =
                               match parse_error_rich with 
                               | Some f -> f ctxt
                               | None -> parse_error ctxt.Message);
-    numTerminals = 18;
+    numTerminals = 19;
     productionToNonTerminalTable = _fsyacc_productionToNonTerminalTable  }
 let engine lexer lexbuf startState = tables.Interpret(lexer, lexbuf, startState)
-let Main lexer lexbuf : Expr =
+let Main lexer lexbuf : TopExpr =
     engine lexer lexbuf 0 :?> _
