@@ -23,6 +23,7 @@ let rec _perceus (e : IExpr) (ctx : Context) : IExpr =
     match e with    
     | IVar x when owned_size ctx = 1 && is_owned x ctx -> IVar x // SVAR
     | IVar x when is_empty_owned ctx && is_borrowed x ctx -> Dup (x, IVar x) // SVAR-DUP
+    | IVar x when Set.contains x ctx.top -> IVar x
     | IVar _ -> failwith "forbidden: IVar"
     
     | ICon(t, list, ru) -> // SCON
