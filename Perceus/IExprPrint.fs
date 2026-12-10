@@ -36,8 +36,8 @@ let iexpr_print (names : Map<int, string>) (e : ITopExpr) : string =
     let rec goTop (e : ITopExpr) : string =
         match e with
         | IFun (x, e ,topE) -> 
-            sprintf "fun %s ->\n%s in %s" (name x) (indent (go e)) (indent (goTop topE))
-        | ICont e -> ""
+            sprintf "topfun %s = \n%s;\n %s" (name x) (indent (go e)) (goTop topE)
+        | ICont e -> go e
 
     and go (e : IExpr) : string =
         match e with

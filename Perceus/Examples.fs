@@ -13,7 +13,7 @@ topfun map = fun xs -> fun f ->
         }
         Nil() -> Nil()
     }
-in map end
+; map
 """
 
 let e1 = """
