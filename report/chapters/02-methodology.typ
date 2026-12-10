@@ -32,10 +32,13 @@ type Expr =
 A data constructor has a name and an ordered list of fields. For example, ```fs Con ("Nil", [])``` represents an empty list. The grammar writes a constructed value as $C thin overline(v)$. Our `Con` accepts an expression for each field, so a field can contain an application such as `f x` in the `map` example below. A `Match` consists of an input expression and a list of branches. Each branch pairs a pattern with a body. The pattern introduces one variable per field, in order, and these variables are local to the branch body. Since `Nil` has no fields, its pattern introduces no bindings.
 
 == Top-level functions
-Since $lambda^1$ does not allow recursion, which is an essential part of functional programming, we have introduced top-level functions in our implementation. Lorenzen and Leijen gets around this by making their implementation in the Koka language, where recursion is inherintly allowed. Top-level functions are defined at the start of a project and 
+Since $lambda^1$ does not allow recursion, which is an essential part of functional programming, we have introduced top-level functions in our implementation. Lorenzen and Leijen gets around this by making their implementation in the Koka language, where recursion is inherintly allowed. Top-level functions are defined at the start of a project and all top-level functions are can be mutually recursive. 
+```fs
+
+```
+An expression now starts as a `TopExpr` ensuring that all top-level expressions are defined at the start, and once continuation `Cont` is reached only normal expressions adhering to $lambda^1$ occurs.
 
 == Example
-
 We will write examples in an F\# inspired syntax, but all examples can be parsed into an Expr type given above. A simple identity function :
 ```fs let id = fun x -> x in id end``` will be parsed as the Expr ```fs Let ("id", Lam ("x", Var "x"), Var "id")```. Similarly to Lorenzen & Leijinn(p.3), we will use a map function to show an example of drop-guided reuse.
 
