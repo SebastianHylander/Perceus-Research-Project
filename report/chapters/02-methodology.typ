@@ -31,6 +31,11 @@ type Expr =
 
 A data constructor has a name and an ordered list of fields. For example, ```fs Con ("Nil", [])``` represents an empty list. The grammar writes a constructed value as $C thin overline(v)$. Our `Con` accepts an expression for each field, so a field can contain an application such as `f x` in the `map` example below. A `Match` consists of an input expression and a list of branches. Each branch pairs a pattern with a body. The pattern introduces one variable per field, in order, and these variables are local to the branch body. Since `Nil` has no fields, its pattern introduces no bindings.
 
+== Top-level functions
+Since $lambda^1$ does not allow recursion, which is an essential part of functional programming, we have introduced top-level functions in our implementation. Lorenzen and Leijen gets around this by making their implementation in the Koka language, where recursion is inherintly allowed. Top-level functions are defined at the start of a project and 
+
+== Example
+
 We will write examples in an F\# inspired syntax, but all examples can be parsed into an Expr type given above. A simple identity function :
 ```fs let id = fun x -> x in id end``` will be parsed as the Expr ```fs Let ("id", Lam ("x", Var "x"), Var "id")```. Similarly to Lorenzen & Leijinn(p.3), we will use a map function to show an example of drop-guided reuse.
 
@@ -47,6 +52,8 @@ in map end
 There is no type system in our language, but this function takes a list `xs` and a function `f` as arguments. As an `Expr` this is a `Con` and a `Lam`.  It then matches `xs` to see if there are elements left in the list, if so it applies `f` to the first element, and recursively calls `xx` with the same function.
 
 After doing reuse analysis, this map function should be able to reuse the Cons cells while applying the function, instead of allocating a new list, similar to how a mutable implementation would update the existing list.
+
+
 
 = Normalization <sec:normalization>
 #cite(<frame_limited_reuse>, form: "prose") denote the normalized form of $lambda^1$ by $lambda^(1n)$. We translate each source expression into this syntax before inserting reference-counting operations. Normalization makes the source language's evaluation order explicit by introducing `let` bindings for intermediate results. We write $floor.l e floor.r$ for the normalized form of $e$ and use the translation rules from Figure 3 of their paper.
