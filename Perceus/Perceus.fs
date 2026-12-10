@@ -23,6 +23,7 @@ let rec _perceus (e : IExpr) (ctx : Context) : IExpr =
     match e with    
     | IVar x when owned_size ctx = 1 && is_owned x ctx -> IVar x // SVAR
     | IVar x when is_empty_owned ctx && is_borrowed x ctx -> Dup (x, IVar x) // SVAR-DUP
+    | IVar x when Set.contains x ctx.top -> IVar x
     | IVar _ -> failwith "forbidden: IVar"
     
     | ICon(t, list, ru) -> // SCON
@@ -37,14 +38,14 @@ let rec _perceus (e : IExpr) (ctx : Context) : IExpr =
 
     | ILam(x, e, free) when Set.contains x free -> // SLAM
         let ys = Set.remove x free
-        let d1 = Set.difference ys (get_owned ctx)
+        let d1 = Set.difference ys (Set.union (get_owned ctx) ctx.top)
         assert Set.isSubset d1  (get_borrowed ctx) // From invariant that fv(𝑒) ⊆ Δ ∪ Γ
         let e' = _perceus e {ctx with borrowed = Set.empty; owned = Set.add x ys}
         Set.fold (fun acc x' -> Dup (x', acc)) (ILam(x, e', ys)) d1
 
     | ILam(x, e, free)  -> // SLAM-D
         let ys = Set.remove x free
-        let d1 = Set.difference ys (get_owned ctx)
+        let d1 = Set.difference ys (Set.union (get_owned ctx) ctx.top)
         assert Set.isSubset d1  (get_borrowed ctx)
         let e' = _perceus e {ctx with borrowed = Set.empty; owned = ys}
         Set.fold (fun acc x' -> Dup (x', acc)) (ILam(x, Drop(x, e'), ys)) d1
@@ -64,13 +65,13 @@ let rec _perceus (e : IExpr) (ctx : Context) : IExpr =
     | IApp _ -> failwith "forbidden: IApp"
 
     | ILet(x, e1, e2, free) when Set.contains x free -> // SLET (with fv(e2) = free)
-        let gamma2 = Set.intersect (get_owned ctx) free
+        let gamma2 = Set.intersect (get_owned ctx) (Set.difference free ctx.top)
         let e1' = _perceus e1 {ctx with borrowed = Set.union (get_borrowed ctx) gamma2; owned = Set.difference (get_owned ctx) gamma2}
         let e2' = _perceus e2 {ctx with borrowed =  get_borrowed ctx; owned = Set.add x gamma2}
         ILet(x, e1', e2', Set.remove x free)
 
     | ILet(x, e1, e2, free)  -> // SLET-D
-        let gamma2 = Set.intersect (get_owned ctx) free
+        let gamma2 = Set.intersect (get_owned ctx) (Set.difference free ctx.top)
         let e1' = _perceus e1 {ctx with borrowed = Set.union (get_borrowed ctx) gamma2; owned = Set.difference (get_owned ctx) gamma2}
         let e2' = _perceus e2 {ctx with borrowed =  get_borrowed ctx; owned = gamma2}
         ILet(x, e1', Drop(x, e2'), free)
@@ -79,7 +80,7 @@ let rec _perceus (e : IExpr) (ctx : Context) : IExpr =
         let l' = 
             List.foldBack (fun  (p, e) acc -> 
                 let _, zs = p
-                let fv_ei = Normalization.free_vars e
+                let fv_ei = Set.difference (Normalization.free_vars e) ctx.top
                 let combined = Set.union (get_owned ctx) (Set.ofList zs)
                 let gamma_i = Set.intersect fv_ei combined
                 let gamma_i' = Set.difference combined gamma_i
@@ -94,11 +95,19 @@ let rec _perceus (e : IExpr) (ctx : Context) : IExpr =
     | Drop(_, _) -> failwith "Not Implemented"
     | DropRu(_, _, _) -> failwith "Not Implemented"
 
-let rec perceus (expr : ITopExpr) (ctx : Context) =
+let rec get_toplevel_functions (expr : ITopExpr) : IId Set = 
+    match expr with
+    | IFun(x, _, t) -> get_toplevel_functions t |> Set.add x
+    | ICont _ -> Set.empty
+
+let rec _top_perceus (expr : ITopExpr) (ctx : Context) =
     match expr with    
     | IFun(x, e, t) -> 
-        let e' = _perceus e {ctx with top = Set.add x ctx.top}
-        let t' = perceus t {ctx with top = Set.add x ctx.top}
+        let e' = _perceus e ctx
+        let t' = _top_perceus t ctx
         IFun(x, e', t')
 
     | ICont e -> ICont (_perceus e ctx) 
+
+let perceus (expr : ITopExpr) (ctx : Context) = 
+    _top_perceus expr {ctx with top = get_toplevel_functions expr}
