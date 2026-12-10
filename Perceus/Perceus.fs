@@ -35,15 +35,17 @@ let rec _perceus (e : IExpr) (ctx : Context) : IExpr =
         List.fold (fun acc e -> Dup(e, acc)) (ICon(t, list, ru)) ys
 
     | ILam(x, e, free) when Set.contains x free -> // SLAM
+        let free = Set.difference free ctx.top
         let ys = Set.remove x free
-        let d1 = Set.difference ys (Set.union (get_owned ctx) ctx.top)
+        let d1 = Set.difference ys (get_owned ctx)
         assert Set.isSubset d1  (get_borrowed ctx) // From invariant that fv(𝑒) ⊆ Δ ∪ Γ
         let e' = _perceus e {ctx with borrowed = Set.empty; owned = Set.add x ys}
         Set.fold (fun acc x' -> Dup (x', acc)) (ILam(x, e', ys)) d1
 
     | ILam(x, e, free)  -> // SLAM-D
+        let free = Set.difference free ctx.top
         let ys = Set.remove x free
-        let d1 = Set.difference ys (Set.union (get_owned ctx) ctx.top)
+        let d1 = Set.difference ys (get_owned ctx)
         assert Set.isSubset d1  (get_borrowed ctx)
         let e' = _perceus e {ctx with borrowed = Set.empty; owned = ys}
         Set.fold (fun acc x' -> Dup (x', acc)) (ILam(x, Drop(x, e'), ys)) d1
@@ -63,13 +65,15 @@ let rec _perceus (e : IExpr) (ctx : Context) : IExpr =
     | IApp _ -> failwith "forbidden: IApp"
 
     | ILet(x, e1, e2, free) when Set.contains x free -> // SLET (with fv(e2) = free)
-        let gamma2 = Set.intersect (get_owned ctx) (Set.difference free ctx.top)
+        let free = Set.difference free ctx.top
+        let gamma2 = Set.intersect (get_owned ctx) free
         let e1' = _perceus e1 {ctx with borrowed = Set.union (get_borrowed ctx) gamma2; owned = Set.difference (get_owned ctx) gamma2}
         let e2' = _perceus e2 {ctx with borrowed =  get_borrowed ctx; owned = Set.add x gamma2}
         ILet(x, e1', e2', Set.remove x free)
 
     | ILet(x, e1, e2, free)  -> // SLET-D
-        let gamma2 = Set.intersect (get_owned ctx) (Set.difference free ctx.top)
+        let free = Set.difference free ctx.top
+        let gamma2 = Set.intersect (get_owned ctx) free
         let e1' = _perceus e1 {ctx with borrowed = Set.union (get_borrowed ctx) gamma2; owned = Set.difference (get_owned ctx) gamma2}
         let e2' = _perceus e2 {ctx with borrowed =  get_borrowed ctx; owned = gamma2}
         ILet(x, e1', Drop(x, e2'), free)
