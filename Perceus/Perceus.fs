@@ -94,11 +94,19 @@ let rec _perceus (e : IExpr) (ctx : Context) : IExpr =
     | Drop(_, _) -> failwith "Not Implemented"
     | DropRu(_, _, _) -> failwith "Not Implemented"
 
-let rec perceus (expr : ITopExpr) (ctx : Context) =
+let rec get_toplevel_functions (expr : ITopExpr) : IId Set = 
+    match expr with
+    | IFun(x, _, t) -> get_toplevel_functions t |> Set.add x
+    | ICont _ -> Set.empty
+
+let rec _top_perceus (expr : ITopExpr) (ctx : Context) =
     match expr with    
     | IFun(x, e, t) -> 
-        let e' = _perceus e {ctx with top = Set.add x ctx.top}
-        let t' = perceus t {ctx with top = Set.add x ctx.top}
+        let e' = _perceus e ctx
+        let t' = _top_perceus t ctx
         IFun(x, e', t')
 
     | ICont e -> ICont (_perceus e ctx) 
+
+let perceus (expr : ITopExpr) (ctx : Context) = 
+    _top_perceus expr {ctx with top = get_toplevel_functions expr}
