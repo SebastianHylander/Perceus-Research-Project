@@ -54,7 +54,7 @@ in map end
 ```
 There is no type system in our language, but this function takes a list `xs` and a function `f` as arguments. As an `Expr` this is a `Con` and a `Lam`.  It then matches `xs` to see if there are elements left in the list, if so it applies `f` to the first element, and recursively calls `xx` with the same function.
 
-After doing reuse analysis, this map function should be able to reuse the Cons cells while applying the function, instead of allocating a new list, similar to how a mutable implementation would update the existing list.
+We use `map` to illustrate how a result list can reuse the locations of uniquely owned `Cons` cells from the input list.
 
 
 
@@ -250,7 +250,8 @@ map
 )<fig:map-reuse>
 
 Two reuse-tokens are created, and we print these as `ru1 <- dropru x` where dropru drops `x` and creates the reuse token `ru1`. 
-The first reuse can happen in the `Cons` branch. The algorithm determines the size of `xs` to be 2 by matching on a `Cons` with two values. Later a new `Cons` of size 2 is created, so `xs` may be reused. The reuse-token `ru1` is therefore created and used when making the new `Cons`, instead of allocating new memory. 
+The first reuse can happen in the `Cons` branch. The algorithm determines the size of `xs` to be 2 by matching on a `Cons` with two values. Later a new `Cons` of size 2 is created, so `xs` may be reused. 
+The reuse-token `ru1` is therefore created and used when making the new `Cons`, instead of allocating new memory. 
 The second reuse happens when `xs` matches a `Nil`. Because the branch returns a `Nil`, `xs` can also be reused in this case. 
 Map can now avoid make new memory cells, and simply reuse the existing ones while mapping over the list.
 
@@ -283,6 +284,9 @@ The three reuse rules at the bottom of @fig:heap-semantics describe what happens
 
 The `ICon` case looks up the field locations and passes the indicated token to `allocWithReuse` when the constructor has a reuse annotation.
 
+#figure(
+  kind: image,
+  caption: [Implementation of the `ICon` case in our interpreter.],
 ```ml
 | ICon (c, xs, ru) ->
     let fields = xs |> List.map (fun x -> env[x])
@@ -290,8 +294,9 @@ The `ICon` case looks up the field locations and passes the indicated token to `
     | None -> alloc (VCon (c, fields)) state
     | Some r -> allocWithReuse env[r] c fields state
 ```
+) <fig:interpreter-implementation>
 
-In the annotated case, `allocWithReuse` consumes the token. If it has a reuse target, a reference count of one, and the same number of fields as the new constructor, we store the result at the target. Otherwise we allocate a fresh location. Our heap is an immutable F\# `Map`, so reusing a location means building an updated map in which the new constructor occupies the original integer key.
+In @fig:interpreter-implementation, `allocWithReuse` consumes the token. If it has a reuse target, a reference count of one, and the same number of fields as the new constructor, we store the result at the target. Otherwise we allocate a fresh location. Our interpreter models the heap with an immutable F\# `Map`. On successful reuse, it creates a new `HeapEntry` for the result and stores it under the original integer key in an updated map. The old and new constructor values are separate F\# objects whose storage is managed by the .NET runtime. Reusing a location therefore still requires the allocation cost that updating the original constructor in place would avoid.
 
 /*
 == Materials
