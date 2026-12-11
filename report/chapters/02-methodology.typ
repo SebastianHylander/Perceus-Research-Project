@@ -34,9 +34,11 @@ A data constructor has a name and an ordered list of fields. For example, ```fs 
 == Top-level expressions
 Since $lambda^1$ does not allow recursion, which is an essential part of functional programming, we have introduced top-level expressions in our implementation. Lorenzen and Leijen gets around this by making their implementation in the Koka language, where recursion is inherintly allowed. Top-level expressions are defined at the start of a project and all top-level expressions can defined recursively and mutually recursive with other top-level expressions. 
 ```fs
-
+type ITopExpr =
+| IFun of IId * IExpr * ITopExpr
+| ICont of IExpr
 ```
-An expression now starts as a `TopExpr` ensuring that all top-level expressions are defined at the start, and once a continuation `Cont` is reached only normal expressions adhering to $lambda^1$ occurs. Top-level expressions will not be reference counted, as they will be global and should never be dropped. When we start implementing Perceus, top-level expressions will be implemented as a global set of variables that can always be duplicated and accessed when needed.
+An expression now starts as an `ITopExpr` ensuring that all top-level expressions are defined at the start, and once a continuation `Cont` is reached only normal expressions adhering to $lambda^1$ occurs. Top-level expressions will not be reference counted, as they will be global and should never be duplicated, dropped or reused. For the remainder of the paper when discussing Perceus and drop-guided reuse, top-level expressions will be mostly ignored.
 
 == Example
 We will write examples in an F\# inspired syntax, but all examples can be parsed into an Expr type given above. A simple identity function :
