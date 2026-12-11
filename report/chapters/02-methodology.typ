@@ -107,7 +107,7 @@ We bind `xs` to `var13` before matching on it, then bind `f` and `x` to `var5` a
 From the examples in Lorenzen & Leijens paper, and the purpose of the normalization, we gathered that when the normalization wraps a variable in a new let-binding, this binding is redundant as it simply renames the variable. We have decided to ignore such redunant bindings in the examples throughout the paper for simplicity, as seen on the right panel. However to ensure that our implementation fully matches the normalization, our code defaults to the explicit normalization described in @fig:normalization, and this simplification is only for the purpose of examples.
 
 
-= Reference Counting w. Perceus
+= Reference Counting w. Perceus <sec:perceus>
 After the language have been normalized the next step is to insert the reference counting operations dup and drop. Reinking et al. introduced the Perceus algorithm to do this. By keeping track of variable ownership, the algorithm can drop a variable as soon as it is no longer used. We call a program _cycle-free_ if no heap object ever refers back to itself, either directly or through a chain of other objects. Given a cycle-free program the resulting output of Perceus is garbage-free, where only live references are retained.
 
 
@@ -162,7 +162,7 @@ Apart from the dup and drop of the `map` function, our result matches the output
 
 
 = Reuse analysis using drop-guided reuse
-With the dup and drop operations added by the Perceus algorithm, it is now possible to introduce the drop-guided reuse also introduced by Lorenzen & Leijen. This algorithm makes use of two sets $S, R$. $S$ maps variables to their heap size, if it is known, while $R$ maps reuse tokens to their available heap size.@frame_limited_reuse drop-guided reuse essentially works by deciding at any given drop, to either leave it as a drop or make it into a dropru making a reuse token of the dropped variable. Lorenzen & Leijen made a set of rules (Figure 7. of Lorenzen & Leijen) to describe the language that did not fully reflect their implementation of the algorithm. They later discussed some of the choices they had made when implementing the algorithm. Similar to what we did for the Perceus algorithm we took these rules as well as their comments for implementation and defined a deterministic set of rules derived from theirs.
+With the dup and drop operations added by the Perceus algorithm, as described in @sec:perceus, it is now possible to introduce the drop-guided reuse also introduced by Lorenzen & Leijen. This algorithm makes use of two sets $S, R$. $S$ maps variables to their heap size, if it is known, while $R$ maps reuse tokens to their available heap size.@frame_limited_reuse drop-guided reuse essentially works by deciding at any given drop, to either leave it as a drop or make it into a dropru making a reuse token of the dropped variable. Lorenzen & Leijen made a set of rules (Figure 7. of Lorenzen & Leijen) to describe the language that did not fully reflect their implementation of the algorithm. They later discussed some of the choices they had made when implementing the algorithm. Similar to what we did for the Perceus algorithm we took these rules as well as their comments for implementation and defined a deterministic set of rules derived from theirs.
 #figure(
   rect[#include "../figures/reuse-rules.typ"],
   caption: [Deterministic derivation rules for drop-guided reuse],
