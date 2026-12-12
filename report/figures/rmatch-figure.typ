@@ -5,7 +5,7 @@
 #let pt(..args) = prooftree(rule(..args))
 
 #let rmatch_old = pt(
-  name: [$["RMATCH"]$],
+  name: [$["rmatch"]$],
   [$S, x:n | R VDash e_i ~> e'_i$],
   [$p_i = C x_1 ... x_n$],
   [$S | R VDash "match" x {overline(p_i |-> e_i)} ~> "match" x {overline(p_i |-> e'_i)}$]

@@ -164,11 +164,22 @@ Apart from the dup and drop of the `map` function, our result matches the output
 
 
 = Reuse analysis using drop-guided reuse
-With the dup and drop operations added by the Perceus algorithm, as described in @sec:perceus, it is now possible to introduce the drop-guided reuse also introduced by Lorenzen & Leijen. This algorithm makes use of two sets $S, R$. $S$ maps variables to their heap size, if it is known, while $R$ maps reuse tokens to their available heap size.@frame_limited_reuse drop-guided reuse essentially works by deciding at any given drop, to either leave it as a dr  op or make it into a dropru making a reuse token of the dropped variable. Lorenzen & Leijen made a set of rules (Figure 7. of Lorenzen & Leijen) to describe the language that did not fully reflect their implementation of the algorithm. They later discussed some of the choices they had made when implementing the algorithm. Similar to what we did for the Perceus algorithm we took these rules as well as their comments for implementation and defined a deterministic set of rules derived from theirs.
+With the dup and drop operations added by the Perceus algorithm, as described in @sec:perceus, it is now possible to introduce the drop-guided reuse also introduced by Lorenzen & Leijen. @frame_limited_reuse drop-guided reuse essentially works by deciding at any given drop, to either leave it as a drop or make it into a dropru making a reuse token of the dropped variable. 
+
+== Original algorithm
+Lorenzen & Leijen made a set of rules (Figure 7. of Lorenzen & Leijen) to describe the language. This algorithm makes use of two sets $S, R$. $S$ maps variables to their heap size, if it is known, while $R$ maps reuse tokens to their available heap size.
 #figure(
-  rect[#include "../figures/reuse-rules.typ"],
-  caption: [Deterministic derivation rules for drop-guided reuse],
-)<fig:reuse-rules>
+  rect[#include "../figures/l-l-reuse-rules.typ"],
+  caption: [Lorenzen and Leijens rules for drop-guided reuse, as seen in fig. 7 of @frame_limited_reuse]
+)
+
+This algorithm heavily relies on the rule $"rdropr"$ which essentially drops a reuse variable if the expression can be evaluated without the reuse variable present. This is ambiguous as the placements of these drops can be anywhere in the evaluation as long as all reuse variables are dropped before a leaf. 
+
+ They later discussed some of the choices they had made when implementing the algorithm. How they handle reuse on runtime, the splitting of $R$ in $"rlet"$ and more. 
+
+
+
+
 
 /*
 In our rules we decided to change how $R$ is used and handled. Instead of forcing $R$ to be $emptyset$ in the $"RVAR", "RCON"$ and $"RLAM"$, these rules, as well as the others, will return a new $R'$ consisting of the reuse variables that where not used in the evaluation. To do this we also moved $R$ from being part of the premise of the rules to be an explicit part of the output of the derivation. 
@@ -179,7 +190,13 @@ To make sure that these rules are still frame limited we maintain the following 
 
 // Alternate structure for describing out rules
 == Rewriting drop-guided reuse
-The rules by Lorenzen & Leijen relies heavily on their rule $"RDROPR"$ which essentially drops a reuse variable if the expression can be evaluated without the reuse variable present. This is ambiguous as the placements of these drops can be anywhere in the evaluation as long as all reuse variables are dropped before a leaf. We have made a new set of rules, like we did for the Perceus rules, that are deterministic and reflect more directly the choices we made, as well as choices Lorenzen & Leijen made in their implementation.
+
+Similar to what we did for the Perceus algorithm we took these rules as well as their comments for implementation and defined a deterministic set of rules derived from theirs, which reflects more directly the choices we made for the implementation.
+
+#figure(
+  rect[#include "../figures/reuse-rules.typ"],
+  caption: [Deterministic derivation rules for drop-guided reuse],
+)<fig:reuse-rules>
 
 The most important difference is the way $R$ is handled. In Lorenzen & Leijen's paper they mention that ideally a $"drop"$ should only be made into a $"dropru"$ if there is an actual opportunity for reuse to occur. In their implementation they handle this by statefully passing all possible reuse tokens, checking if they are used and only keeping the ones that were consumed. To be more explicit with this check, we decided to move $R$ from the left-hand side of the judgement to the right-hand part in order to make $R$ an explicit part of the output of a given evaluation. We also changed the rules so that any unused reuse variable is returned, instead of forcing all reuse variables to be consumed. This is especially interesting in $"RVAR", "RCON"$ and $"RLAM"$ where $R$ was initally expected to be empty, whereas $R$ is simply returned with our rules.
 
