@@ -1,8 +1,10 @@
 ﻿open Lang
 open Normalization
 open Monad
+open Perceus
+open Reuse
 open State
-
+open Interpreter
 let unit x = Con(x, [])
 
 let e1 = Lam ("x", Con("42", []))
@@ -24,8 +26,8 @@ let e3 = Con("Cons", [
   ])
 ])
 
-let map : Expr =
-    Let("map",
+let map : TopExpr =
+    Fun("map",
         Lam("xs",
             Lam("f",
                 Match(
@@ -43,11 +45,29 @@ let map : Expr =
                 )
             )
         ),
-        Var "map"
+        Cont(Var "map")
     )
+
+let appMapExample = 
+    // List [0, 1]
+    let list = Con("Cons", [unit "Zero"; Con("Cons", [ Con("Succ", [unit "Zero"]); unit "Nil" ]) ])
+    // Function that increments 1 elements
+    let increment = Lam("x", Con("Succ", [Var "x"]))
+    
+    match map with
+    | Fun (n, f, _) ->
+        Fun(n, f, Cont(
+                // With map as top level function, call map with list and increment function
+                App(App(Var "map", list), increment)
+            ))
+    | _ -> failwith "map not of expected form"
 
 let run (SM(f)) = 
     f (State.new_state ())
 
-printfn "%A" (run (_normalize e2))
-printfn "%A" (run (_normalize e2 >>= fun n2 -> free_vars n2 |> ret))
+let normalized, _ = run (normalize appMapExample)
+let perceusExpr = perceus normalized {top=Set.empty; borrowed = Set.empty; owned = Set.empty}
+
+let (reuseExpr, reuse_vars), reuse_st =  ReuseMonad.run (reuse Map.empty perceusExpr Map.empty)
+
+printfn "%A" (Interpreter.run perceusExpr)
