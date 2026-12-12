@@ -16,44 +16,61 @@ We base the syntax of our source language on $lambda^1$, the linear resource cal
 In an application $e_1 thin e_2$, the first expression denotes the function and the second its argument. A lambda $lambda x. thin e$ binds its parameter $x$ in the body $e$. A $"let" space x = e_1 space "in" space e_2$ expression introduces a name $x$ for $e_1$ that can be used in $e_2$. Variables are lexically scoped. For example, in $"let" space x = A space "in" space ("let" space x = B space "in" space x)$, the final $x$ refers to the inner binding.
 
 We represent the source language in F\# with the type `Expr`. Both `Id` and `C` are type synonyms for `string`. An `Id` names a variable and a `C` names a data constructor.
+#figure(
+  kind: image,
+  caption : [Implementation of $lambda^1$ in F\#],
+  align(left)[
+  ```fs
+  type Pattern = C * Id list
 
-```fs
-type Pattern = C * Id list
+  type Expr =
+    | Var of Id
+    | Lam of Id * Expr
+    | App of Expr * Expr
+    | Let of Id * Expr * Expr
+    | Match of Expr * (Pattern * Expr) list
+    | Con of C * Expr list
+  ``` 
+  ]
+)
 
-type Expr =
-  | Var of Id
-  | Lam of Id * Expr
-  | App of Expr * Expr
-  | Let of Id * Expr * Expr
-  | Match of Expr * (Pattern * Expr) list
-  | Con of C * Expr list
-```
 
 A data constructor has a name and an ordered list of fields. For example, ```fs Con ("Nil", [])``` represents an empty list. The grammar writes a constructed value as $C thin overline(v)$. Our `Con` accepts an expression for each field, so a field can contain an application such as `f x` in the `map` example below. A `Match` consists of an input expression and a list of branches. Each branch pairs a pattern with a body. The pattern introduces one variable per field, in order, and these variables are local to the branch body. Since `Nil` has no fields, its pattern introduces no bindings.
 
 == Top-level expressions
 Since $lambda^1$ does not allow recursion, which is an essential part of functional programming, we have introduced top-level expressions in our implementation. Lorenzen and Leijen gets around this by making their implementation in the Koka language, where recursion is inherintly allowed. Top-level expressions are defined at the start of a project and all top-level expressions can defined recursively and mutually recursive with other top-level expressions. 
-```fs
-type ITopExpr =
-| IFun of IId * IExpr * ITopExpr
-| ICont of IExpr
-```
+#figure(
+  kind: image,
+  caption : [Implementation of `ITopExpr`],
+  align(left)[
+    ```fs
+    type ITopExpr =
+    | IFun of IId * IExpr * ITopExpr
+    | ICont of IExpr
+    ```]
+)
 An expression now starts as an `ITopExpr` ensuring that all top-level expressions are defined at the start, and once a continuation `Cont` is reached only normal expressions adhering to $lambda^1$ occurs. Top-level expressions will not be reference counted, as they will be global and should never be duplicated, dropped or reused. For the remainder of the paper when discussing Perceus and drop-guided reuse, top-level expressions will be mostly ignored.
 
 == Example
 We will write examples in an F\# inspired syntax, but all examples can be parsed into an Expr type given above. A simple identity function :
 ```fs let id = fun x -> x in id end``` will be parsed as the Expr ```fs Let ("id", Lam ("x", Var "x"), Var "id")```. Similarly to Lorenzen & Leijinn(p.3), we will use a map function to show an example of drop-guided reuse.
 
-```ml
-topfun map = fun xs -> fun f ->
-    match(xs) {
-        Cons(x,xx) {
-            Cons (f x, map xx f)
+#figure(
+  kind: image,
+  caption : [Running example of an implementation of a map function],
+  align(left)[
+    ```ml
+    topfun map = fun xs -> fun f ->
+        match(xs) {
+            Cons(x,xx) {
+                Cons (f x, map xx f)
+            }
+            Nil() -> Nil()
         }
-        Nil() -> Nil()
-    }
-; map
-```
+    ; map
+    ```
+  ]
+)
 There is no type system in our language, but this function takes a list `xs` and a function `f` as arguments. As an `Expr` this is a `Con` and a `Lam`.  It then matches `xs` to see if there are elements left in the list, if so it applies `f` to the first element, and recursively calls `xx` with the same function.
 
 We use `map` to illustrate how a result list can reuse the locations of uniquely owned `Cons` cells from the input list.
@@ -83,18 +100,24 @@ For `let x = e1 in e2`, normalization also records the free variables of `e2`. P
 
 In our definition of `IExpr` below, the final field of `ILam` stores the free variables of the function body, and the final field of `ILet` stores the free variables of `e2`. Now IId is a type synonym for `int` while `IC` remains a type synonym for `string`.
 
-```fs
-type IExpr =
-  | IVar of IId
-  | ILam of IId * IExpr * IId Set
-  | IApp of IExpr * IId
-  | ILet of IId * IExpr * IExpr * IId Set
-  | IMatch of IId * (IPattern * IExpr) list
-  | ICon of IC * IId list * IId Option
-  | Dup of IId * IExpr
-  | Drop of IId * IExpr
-  | DropRu of IId * IId * IExpr
-```
+#figure(
+  kind: image,
+  caption : [Implementation of $lambda^(1n)$ in F\#],
+  align(left)[
+    ```fs
+    type IExpr =
+      | IVar of IId
+      | ILam of IId * IExpr * IId Set
+      | IApp of IExpr * IId
+      | ILet of IId * IExpr * IExpr * IId Set
+      | IMatch of IId * (IPattern * IExpr) list
+      | ICon of IC * IId list * IId Option
+      | Dup of IId * IExpr
+      | Drop of IId * IExpr
+      | DropRu of IId * IId * IExpr
+    ```
+  ]
+)
 == Result of normalization
 @fig:map-normalization shows the same example of `map` in three forms. The left panel shows the direct output of normalization. To ensure that new variables are fresh, we alpha-rename all existing variables while doing normalization. For pretty printing code for this report we can restores the original names, as seen in the middle panel, but our implementation uses the alpha-renamed variables. 
 
@@ -127,19 +150,29 @@ To easily reason about the implementation of $lambda^(1n)$ we defined a determin
 == Implementation
 Since the rules in @fig:syntax-directed-perceus are syntax-directed, we were able to apply each rule directly in our implementation and annotate them with their formal specification.  
 We implement Perceus as a recursive function taking an IExpr and a context, and returning the modified IExpr. As a simple example we can see the SAPP-DUP implementation:
-```ml
-let rec perceus (e : IExpr) (ctx : Context) : IExpr = 
-    match e with
-    ...
-    | IApp(e, x) when is_borrowed x ctx -> // sapp-dup
-        let e' = perceus e ctx
-        Dup(x, IApp(e', x)) 
-```
+#figure(
+  kind: image,
+  caption : [Implementation of the Perceus algorithm example],
+  align(left)[
+    ```ml
+    let rec perceus (e : IExpr) (ctx : Context) : IExpr = 
+        match e with
+        ...
+        | IApp(e, x) when is_borrowed x ctx -> // sapp-dup
+            let e' = perceus e ctx
+            Dup(x, IApp(e', x)) 
+    ```
+  ]
+)
 The condition $x in Delta$ is a when-clause using the helper function `is_borrowed` to check that x is in the borrowed context, and the evaluation $Delta | Gamma tack_s e ~> e'$ happens with a recursive call. To add a `Dup` we simply wrap the `IApp` in a `Dup` and we return this as the final result. To keep the implementation simple, if no case match, the function simply throws an error indicating that the derivation is not possible.
 
 == Result of running Perceus
 Running our implementation of Perceus on the normalized map example from @sec:normalization, we can see the added dup and drop operations:  
-```ml
+#figure(
+  kind: image,
+  caption : [The map function after running the Perceus algorithm],
+  align(left)[
+  ```ml
 topfun map = 
   fun xs ->
     fun f ->
@@ -152,8 +185,9 @@ topfun map =
         in
         Cons(var6, var7)
       | Nil -> drop f; drop xs; Nil
-; map
-```
+  ; map
+  ``` ]
+)<fig:example_perceus>
 The first dup added is `dup map`. This occurs because map is recursive. Then $"SLAM"$ for `fun xs ->` sees that map is not in the owned set and is free in the following lambda, therefore a dup is added.
 Next 2 dups and a drop opertaion is added at the start of the first match case. This is the $"SMATCH"$ rule that always dups elements of the matching case, then because `xs` is not used in the case it is dropped. 
 On the same line a dup of `f` is also added. This is added because `f` is both applied to x, and passed in the recursive call.
@@ -224,28 +258,34 @@ It is also worth noting that the returned $R'$ consists of the intersection of a
 
 == Implementation
 Like when implementing Perceus, our rules in @fig:reuse-rules are deterministic and simple to implement in F\#. As an example of this we show the implementation of the $"DROP"_1$, $"DROP"_2$ and $"RDROP-REUSE"$ rules.
-```fs
-let rec reuse (s: Map<IId, int>) (e : IExpr) (r: Map<IId, int>)
-                                        : (IExpr * Map<IId, int>) statemonad = 
-    match e with
-    | Drop(x, e) -> // RDROP-REUSE && RDROP1 && RDROP2
-        match s.TryFind x with
-        | None ->  reuse s e r >>= fun (e', r') -> //RDROP1
-            ret ( Drop(x, e'), r')
-        | Some n -> 
-            inc_counter_monad () >>= fun r_key -> 
-            reuse s e (Map.add r_key n r) >>= fun (e', r') ->
-            if Map.containsKey r_key r' then // RDROP2
-                ret ( Drop(x, e'), Map.remove r_key r')
-            else // RDROP-REUSE
-                ret ( DropRu(x, r_key, e'), r')
-    ...
-```
+#figure(
+  kind: image,
+  caption : [Implementation of reuse analysis example],
+  align(left)[
+    ```fs
+    let rec reuse (s: Map<IId, int>) (e : IExpr) (r: Map<IId, int>)
+                                            : (IExpr * Map<IId, int>) statemonad = 
+        match e with
+        | Drop(x, e) -> // RDROP-REUSE && RDROP1 && RDROP2
+            match s.TryFind x with
+            | None ->  reuse s e r >>= fun (e', r') -> //RDROP1
+                ret ( Drop(x, e'), r')
+            | Some n -> 
+                inc_counter_monad () >>= fun r_key -> 
+                reuse s e (Map.add r_key n r) >>= fun (e', r') ->
+                if Map.containsKey r_key r' then // RDROP2
+                    ret ( Drop(x, e'), Map.remove r_key r')
+                else // RDROP-REUSE
+                    ret ( DropRu(x, r_key, e'), r')
+        ...
+    ```
+  ]
+)
 The function takes a `s` a Map from `IId` to `int` corresponding to $S$, it takes an `IExpr` `e` which is the expression being evaluated and it takes `r` which is a Map from `IId` to `int` corresponding to $R$. When evaluating a `Drop` we first check if we know the size of `x`, which happens if x is in `s`. If the size is not known we recursively evaluate `e'` and keep the `Drop` as defined by $"RDROP"_1$. If on the other hand x's heap size is known a fresh reuse variable `r_key` is made and `e'` is evaluated with `r_key` added to the potential reuse variables `r`. After the recursive call we check if `r_key` is in the returned `r'` keeping the `Drop` if it is defined by $"RDROP"_2$ and otherwise transforming the `Drop` to a `DropRu` if `r_key` had been consumed, defined by $"RDROP-REUSE"$. The implementation makes use of a state monad, which is keeping a global counter used for making fresh reuse variables throughout the reuse analysis. We decided not to include $R$ in this statemonad in order to keep the implementation close to the rules and clearly show how $R$ is modified throughout the analysis.
 
 == Result of running drop-guided reuse
 
-Applying drop-guided reuse to the map example we gives the following output:
+Applying drop-guided reuse to the map example (@fig:example_perceus) we gives the following output:
 #figure(
   kind: image,
   caption: [The map function after running drop-guided reuse.],
@@ -304,13 +344,15 @@ The `ICon` case looks up the field locations and passes the indicated token to `
 #figure(
   kind: image,
   caption: [Implementation of the `ICon` case in our interpreter.],
-```ml
-| ICon (c, xs, ru) ->
-    let fields = xs |> List.map (fun x -> env[x])
-    match ru with
-    | None -> alloc (VCon (c, fields)) state
-    | Some r -> allocWithReuse env[r] c fields state
-```
+  align(left)[
+    ```ml
+    | ICon (c, xs, ru) ->
+        let fields = xs |> List.map (fun x -> env[x])
+        match ru with
+        | None -> alloc (VCon (c, fields)) state
+        | Some r -> allocWithReuse env[r] c fields state
+    ```
+  ]
 ) <fig:interpreter-implementation>
 
 In @fig:interpreter-implementation, `allocWithReuse` consumes the token. If it has a reuse target, a reference count of one, and the same number of fields as the new constructor, we store the result at the target. Otherwise we allocate a fresh location. Our interpreter models the heap with an immutable F\# `Map`. On successful reuse, it creates a new `HeapEntry` for the result and stores it under the original integer key in an updated map. The old and new constructor values are separate F\# objects whose storage is managed by the .NET runtime. Reusing a location therefore still requires the allocation cost that updating the original constructor in place would avoid.
