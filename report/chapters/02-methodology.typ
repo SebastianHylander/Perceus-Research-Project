@@ -38,7 +38,7 @@ We represent the source language in F\# with the type `Expr`. Both `Id` and `C` 
 A data constructor has a name and an ordered list of fields. For example, ```fs Con ("Nil", [])``` represents an empty list. The grammar writes a constructed value as $C thin overline(v)$. Our `Con` accepts an expression for each field, so a field can contain an application such as `f x` in the `map` example below. A `Match` consists of an input expression and a list of branches. Each branch pairs a pattern with a body. The pattern introduces one variable per field, in order, and these variables are local to the branch body. Since `Nil` has no fields, its pattern introduces no bindings.
 
 == Top-level expressions
-Since $lambda^1$ does not allow recursion, which is an essential part of functional programming, we have introduced top-level expressions in our implementation. Lorenzen and Leijen gets around this by making their implementation in the Koka language, where recursion is inherintly allowed. Top-level expressions are defined at the start of a project and all top-level expressions can defined recursively and mutually recursive with other top-level expressions. 
+Since $lambda^1$ does not allow recursion, which is an essential part of functional programming, we have introduced top-level expressions in our implementation. Lorenzen & Leijen gets around this by making their implementation in the Koka language, where recursion is inherintly allowed. Top-level expressions are defined at the start of a project and all top-level expressions can defined recursively and mutually recursive with other top-level expressions. 
 #figure(
   kind: image,
   caption : [Implementation of `ITopExpr`],
@@ -82,7 +82,7 @@ We use `map` to illustrate how a result list can reuse the locations of uniquely
 After normalization, function arguments, constructor fields, and the input to a `match` are all variables. If one of these positions originally contains a compound expression, a `let` binding gives its result a name. The reference-counting analysis can then track uses of that result through its variable.
 #figure(
   rect[#include "../figures/translation-rules.typ"],
-  caption: [Translation from $lambda^1$ to $lambda^(1n)$ by Lorenzen and Leijen. ]
+  caption: [Translation from $lambda^1$ to $lambda^(1n)$ by Lorenzen & Leijen. ]
 )<fig:normalization>
 
 == Implementation
@@ -203,7 +203,7 @@ With the dup and drop operations added by the Perceus algorithm, as described in
 Lorenzen & Leijen made a set of rules (@fig:ll-reuse) to describe the language. This algorithm makes use of two sets $S, R$. $S$ maps variables to their heap size, if it is known, while $R$ maps reuse tokens to their available heap size.
 #figure(
   rect[#include "../figures/l-l-reuse-rules.typ"],
-  caption: [Lorenzen and Leijens rules for drop-guided reuse, as seen in fig. 7 of @frame_limited_reuse]
+  caption: [Lorenzen & Leijens rules for drop-guided reuse, as seen in fig. 7 of @frame_limited_reuse]
 )<fig:ll-reuse>
 
 This algorithm heavily relies on the rule $"rdropr"$ which essentially drops a reuse variable if the expression can be evaluated without the reuse variable present. This is ambiguous as the placements of these drops can be anywhere in the evaluation as long as all reuse variables are dropped before a leaf. 
@@ -237,7 +237,7 @@ The new representation of reuse variables allows us to explicitly make the check
 
 To make sure that these rules are still frame limited we maintain the invariance that for all judgements $S \u{22A9} e | R ~> e' | R'$ we have $R' subset.eq R$. This ensures that a reuse variable can never be propagated further back than its origin. This is especially important in $"RMATCH"$ as it allows us to drop all the unused reuse variables immediatly when entering a given branch, as well as $"RLET"$ as it allows us to pass $R'$ directly into the next evaluation of $e_2$ since $R'$ only consists of reuse variables that was already part of $R$ and have not been used by $e_1$. 
 
-Furthermore Lorenzen & Leijen mentioned that their implementation depended on the runtime evaluation to recognize $"drop r; C" overline("x")$ as a reuse opportunity. We have decided to assign a reuse token to a constructor if there exists a reuse variable mapping to a fitting heap size, as seen in $"RCON-REUSE"$. This is to seperate dropped reuse tokens from consumed reuse tokens. In Lorenzen and Leijens implementation the runtime evaluation patternmatches to find a potential reuse opportunity and only then verify that the heapsize fits for the new variable. In our implementation we only drop reuse tokens that are not used, and assign reuse tokens explicitly to a data constructor if they are going to be used to avoid this check on runtime.
+Furthermore Lorenzen & Leijen mentioned that their implementation depended on the runtime evaluation to recognize $"drop r; C" overline("x")$ as a reuse opportunity. We have decided to assign a reuse token to a constructor if there exists a reuse variable mapping to a fitting heap size, as seen in $"RCON-REUSE"$. This is to seperate dropped reuse tokens from consumed reuse tokens. In Lorenzen & Leijens implementation the runtime evaluation patternmatches to find a potential reuse opportunity and only then verify that the heapsize fits for the new variable. In our implementation we only drop reuse tokens that are not used, and assign reuse tokens explicitly to a data constructor if they are going to be used to avoid this check on runtime.
 
 == Clarification and discussion of reuse rules
 \
