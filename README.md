@@ -1,4 +1,4 @@
-# Perceus-Research-
+# Perceus-Research-Project
 This repository contains the source code and material used for our Research Project about the Perceus algorithm w. drop-guided reuse.
 
 Our .NET project can be found in `./Perceus`.
