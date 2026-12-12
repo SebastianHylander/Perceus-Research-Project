@@ -18,7 +18,7 @@ Lorenzen and Leijen.
 ]
 
 == Report structure
-This report first follows the steps needed to go from an expression without any reference counting, to an expression with precise reference counting and drop-guided reuse instructions. This includes Normalization, Running Perceus and adding reuse opportunities. For each step we describe the formal definitions, our implementation and how the input changes. We then describe the interpreter and the result of running a program#highlight(fill: yellow)[TODO:]. Lastly we discuss the decisions taken, limitation and future work. 
+This report first follows the steps needed to go from an expression without any reference counting, to an expression with precise reference counting and drop-guided reuse instructions. This includes Normalization, Running Perceus and adding reuse opportunities. For each step we describe the formal definitions, our implementation and how the input changes. We then describe the interpreter and the result of running a program. Lastly we discuss the decisions taken, limitation and future work. 
 
 
 /*

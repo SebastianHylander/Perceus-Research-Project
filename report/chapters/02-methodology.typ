@@ -273,7 +273,7 @@ The `Cons` branch of the `map` example in @fig:map-reuse illustrates how these r
 
 The call `(dup f; f) x` from the example, shows why function application performs reference-counting operations at runtime too. Perceus inserts `dup f` because `map` needs `f` again for the recursive call. When the interpreter applies `f`, the application rule $(italic("app")_r)$ looks up the closure that `f` refers to. It duplicates each reference captured by that closure, then drops the reference to `f` consumed by this call. The function body thus owns its captured references even if the call releases the last reference to the closure.
 
-=== Implementation
+== Implementation
 
 We represent a heap location (`Loc`) as an integer. The environment maps each normalized variable identifier (`IId`) to a location, and the heap maps each location to a `HeapEntry` holding an integer reference count (`rc`) and a value (`VClosure` or `VCon`).
 A `State` record carries the current heap (`heap`) and the next fresh location (`nextLoc`) between evaluation steps. We start with an empty heap and `nextLoc` set to zero. When a rule requires a fresh location, we store the new entry at `nextLoc` and increment the counter by one.
