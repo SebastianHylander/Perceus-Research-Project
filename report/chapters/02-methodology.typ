@@ -45,14 +45,14 @@ We will write examples in an F\# inspired syntax, but all examples can be parsed
 ```fs let id = fun x -> x in id end``` will be parsed as the Expr ```fs Let ("id", Lam ("x", Var "x"), Var "id")```. Similarly to Lorenzen & Leijinn(p.3), we will use a map function to show an example of drop-guided reuse.
 
 ```ml
-let map = fun xs -> fun f ->
+topfun map = fun xs -> fun f ->
     match(xs) {
         Cons(x,xx) {
             Cons (f x, map xx f)
         }
         Nil() -> Nil()
     }
-in map end
+; map
 ```
 There is no type system in our language, but this function takes a list `xs` and a function `f` as arguments. As an `Expr` this is a `Con` and a `Lam`.  It then matches `xs` to see if there are elements left in the list, if so it applies `f` to the first element, and recursively calls `xx` with the same function.
 
@@ -140,8 +140,8 @@ The condition $x in Delta$ is a when-clause using the helper function `is_borrow
 == Result of running Perceus
 Running our implementation of Perceus on the normalized map example from @sec:normalization, we can see the added dup and drop operations:  
 ```ml
-let map =
-  dup map; fun xs ->
+topfun map = 
+  fun xs ->
     fun f ->
       match xs with
       | Cons x xx ->
@@ -151,9 +151,8 @@ let map =
           var5 f
         in
         Cons(var6, var7)
-      | Nil -> drop f; drop xs; drop map; Nil
-in
-map
+      | Nil -> drop f; drop xs; Nil
+; map
 ```
 The first dup added is `dup map`. This occurs because map is recursive. Then $"SLAM"$ for `fun xs ->` sees that map is not in the owned set and is free in the following lambda, therefore a dup is added.
 Next 2 dups and a drop opertaion is added at the start of the first match case. This is the $"SMATCH"$ rule that always dups elements of the matching case, then because `xs` is not used in the case it is dropped. 
@@ -251,8 +250,8 @@ Applying drop-guided reuse to the map example we gives the following output:
   kind: image,
   caption: [The map function after running drop-guided reuse.],
 ```ml
-let map =
-  dup map; fun xs ->
+topfun map = 
+  fun xs ->
     fun f ->
       match xs with
       | Cons x xx ->
@@ -262,9 +261,8 @@ let map =
           var5 f
         in
         Cons@ru1(var6, var7)
-      | Nil -> drop f; ru2 <- dropru xs; drop map; Nil@ru2
-in
-map
+      | Nil -> drop f; ru2 <- dropru xs; Nil@ru2
+; map
 ```
 )<fig:map-reuse>
 
