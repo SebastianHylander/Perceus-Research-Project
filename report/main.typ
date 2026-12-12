@@ -63,8 +63,8 @@
 
   // ---- toggles (all default to on) ----
   show-toc: true,
-  show-list-of-figures: true,
-  show-list-of-tables: true,
+  show-list-of-figures: false,
+  show-list-of-tables: false,
   heading-numbering: true,
 
   // ---- back matter ----
