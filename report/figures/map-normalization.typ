@@ -7,7 +7,7 @@
   align: left + top,
   [*Fresh identifiers*], [*Original names*], [*Shortened notation*],
   ```fs
-  let var0 =
+  topfun var0 =
     fun var1 -> fun var2 ->
       let var13 = var1 in
       match var13 with
@@ -19,7 +19,7 @@
         in ...
   ```,
   ```fs
-  let map =
+  topfun map =
     fun xs -> fun f ->
       let var13 = xs in
       match var13 with
@@ -31,7 +31,7 @@
         in ...
   ```,
   ```fs
-  let map =
+  topfun map =
     fun xs -> fun f ->
       match xs with
       | Cons x xx ->
