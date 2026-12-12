@@ -164,14 +164,14 @@ Apart from the dup and drop of the `map` function, our result matches the output
 
 
 = Reuse analysis using drop-guided reuse
-With the dup and drop operations added by the Perceus algorithm, as described in @sec:perceus, it is now possible to introduce the drop-guided reuse also introduced by Lorenzen & Leijen. @frame_limited_reuse drop-guided reuse essentially works by deciding at any given drop, to either leave it as a drop or make it into a dropru making a reuse token of the dropped variable. 
+With the dup and drop operations added by the Perceus algorithm, as described in @sec:perceus, it is now possible to introduce the drop-guided reuse also introduced by Lorenzen & Leijen. @frame_limited_reuse drop-guided reuse essentially works by deciding at any given drop, to either leave it as a drop or make it into a dropru making a reuse token of the dropped variable, which can be used later when making a data-constructor. 
 
 == Original algorithm
-Lorenzen & Leijen made a set of rules (Figure 7. of Lorenzen & Leijen) to describe the language. This algorithm makes use of two sets $S, R$. $S$ maps variables to their heap size, if it is known, while $R$ maps reuse tokens to their available heap size.
+Lorenzen & Leijen made a set of rules (@fig:ll-reuse) to describe the language. This algorithm makes use of two sets $S, R$. $S$ maps variables to their heap size, if it is known, while $R$ maps reuse tokens to their available heap size.
 #figure(
   rect[#include "../figures/l-l-reuse-rules.typ"],
   caption: [Lorenzen and Leijens rules for drop-guided reuse, as seen in fig. 7 of @frame_limited_reuse]
-)
+)<fig:ll-reuse>
 
 This algorithm heavily relies on the rule $"rdropr"$ which essentially drops a reuse variable if the expression can be evaluated without the reuse variable present. This is ambiguous as the placements of these drops can be anywhere in the evaluation as long as all reuse variables are dropped before a leaf. 
 
