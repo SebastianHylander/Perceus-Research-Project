@@ -102,7 +102,7 @@ let private allocWithReuse tokenLoc c fields state =
 
 // ----- EVALUATION -----
 [<TailCall>]
-let rec evalc (env: Env) (state: State) (expr: IExpr) (cont: Loc * State -> Loc * State): Loc * State =
+let rec _evalc (env: Env) (state: State) (expr: IExpr) (cont: Loc * State -> Loc * State): Loc * State =
     match expr with
     | IVar x ->
         (env[x], state) |> cont
@@ -122,7 +122,7 @@ let rec evalc (env: Env) (state: State) (expr: IExpr) (cont: Loc * State -> Loc 
     | IApp (f, y) ->
 
         // Evaluate the function expression to its heap location.
-        evalc env state f (fun (fLoc, state1) -> 
+        _evalc env state f (fun (fLoc, state1) -> 
             match state1.heap[fLoc].value with
             | VClosure (x, body, closureEnv) ->
                 // Evaluate the argument expression to its heap location.
@@ -138,7 +138,7 @@ let rec evalc (env: Env) (state: State) (expr: IExpr) (cont: Loc * State -> Loc 
 
                 // Equivalent to e[x := y]
                 let bodyEnv = closureEnv |> Map.add x yLoc
-                evalc bodyEnv state3 body (fun res -> res |> cont)
+                _evalc bodyEnv state3 body (fun res -> res |> cont)
             
             | _ -> failwith "Attempted to apply a non-function"
         )
@@ -154,31 +154,42 @@ let rec evalc (env: Env) (state: State) (expr: IExpr) (cont: Loc * State -> Loc 
                     |> List.fold (fun acc (x, loc) ->
                         Map.add x loc acc) env
 
-                evalc branchEnv state e (fun res -> res |> cont)
+                _evalc branchEnv state e (fun res -> res |> cont)
             | _ -> failwith $"No matching branch found for constructor {c}"
 
         | _ -> failwith "Attempted to match on a non-constructor"
     
     | ILet (x, z, e, _) ->
-        evalc env state z (fun (loc1, state') ->
+        _evalc env state z (fun (loc1, state') ->
             // e[x := z]
             let env' = Map.add x loc1 env
-            evalc env' state' e (fun res -> res |> cont)
+            _evalc env' state' e (fun res -> res |> cont)
         )
     | DropRu (x, r, e) ->
         let tokenLoc, state' = dropReuseLoc env[x] state
         let env' = Map.add r tokenLoc env
-        evalc env' state' e cont
+        _evalc env' state' e cont
 
     | Drop (x, e) ->
         let state' = dropLoc env[x] state
-        evalc env state' e cont
+        _evalc env state' e cont
 
     | Dup (x, e) ->
         let state' = dupLoc env[x] state
-        evalc env state' e cont
+        _evalc env state' e cont
 
-let eval (env: Env) (state: State) (expr: IExpr) = evalc env state expr id
+[<TailCall>]
+let rec evalc (env: Env) (state: State) (expr: ITopExpr) (cont: Loc * State -> Loc * State) =
+    match expr with
+    | IFun (x, z, e) ->
+        _evalc env state z (fun (loc1, state') ->
+            // e[x := z]
+            let env' = Map.add x loc1 env
+            evalc env' state' e (fun res -> res |> cont)
+        )
+    | ICont e -> _evalc env state e (fun res -> res |> cont)
+
+let eval (env: Env) (state: State) (expr: ITopExpr) = evalc env state expr id
 
 // ----- INTERPRETER -----
 let interpret expr =
