@@ -1,7 +1,7 @@
 #import "@preview/classic-msc-thesis:0.1.0": flex-caption
 
-= Results
 /*
+= Results
 Report your findings here, in a logical order, without interpreting them (save
 interpretation for the Discussion). Lead with the result, then point to the
 figure or table that supports it. The method that produced these numbers was

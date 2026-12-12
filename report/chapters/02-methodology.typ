@@ -136,7 +136,7 @@ From the examples in Lorenzen & Leijens paper, and the purpose of the normalizat
 After the language have been normalized the next step is to insert the reference counting operations dup and drop. Reinking et al. introduced the Perceus algorithm to do this. By keeping track of variable ownership, the algorithm can drop a variable as soon as it is no longer used. We call a program _cycle-free_ if no heap object ever refers back to itself, either directly or through a chain of other objects. Given a cycle-free program the resulting output of Perceus is garbage-free, where only live references are retained.
 
 
-The Percus paper introduced the linear resource calculus $lambda^1$ to formalize this. They use 2 environments: the borrowed environment Δ and a linear environment Γ, with which they defined syntax-directed rules that specificed the Perceus algorithm.  
+The Percus paper introduced the linear resource calculus $lambda^1$ to formalize this. They use 2 environments: the borrowed environment Δ and a linear environment Γ of owned variables, with which they defined syntax-directed rules that specificed the Perceus algorithm.  
 
 With the extra normalization step, Lorenzen & Leijen were able to simplify the Perceus algorithm and defined the $lambda^(1n)$ language. Specifically, they only split the owned environment Γ in the let rule, and not in the app and con rules, which made the language much simpler.
 
@@ -241,16 +241,22 @@ Furthermore Lorenzen & Leijen mentioned that their implementation depended on th
 
 == Clarification and discussion of reuse rules
 \
-*From $"drop"$ to $"dropru"$* - When the derivation encounters a $"drop"$ there are three different rules that will determine whether to rewrite to a $"dropru"$, $"RDROP"_1, "RDROP"_2$ and $"RDROP-REUSE"$. If the size of the dropped variable $x$ is unknown and thus not in $S$, then $"RDROP"_1$ will not change the $"drop"$. If on the other hand the size of $x$ is known a fresh reuse variable $r$ is made and added to the evaluation of the contiuation. Then depending on whether $r$ is present in the returned $R'$, either $"RDROP"_2$ or $"RDROP-REUSE"$ will be used. If $r$ is in $R'$ then it means that the reuse variable was never consumed and $"RDROP"_2$ will keep the $"drop"$ as it is, if on the other hand $"r"$ is not in $R'$ it means that it was consumed and there is a reuse opportunity in which case $"RDROP-REUSE"$ will transform the $"drop"$ into a $"dropru"$.
+*From $"drop"$ to $"dropru"$* - When the derivation encounters a $"drop"$ there are three different rules that will determine whether to rewrite to a $"dropru"$, $"RDROP"_1, "RDROP"_2$ and $"RDROP-REUSE"$. If for example we have expression `drop x; e`, if the size of the dropped variable $x$ is unknown and thus $x:n in.not S$, then $"RDROP"_1$ will not change the $"drop"$ and the example becomes `drop x; e'`. If on the other hand the size of $x$ is known ($x:n in S$)  a fresh reuse variable $r$ is made and added to the evaluation of the continuation. Then depending on whether $r$ is present in the returned $R'$, either $"RDROP"_2$ or $"RDROP-REUSE"$ will be used. If $r in R'$ then it means that the reuse variable was never consumed, $"RDROP"_2$ will therefore do the same as $"RDROP"_1$ and not change the $"drop"$. If on the other hand $"r" in.not R'$ it means that it was consumed and there is a reuse opportunity in which case $"RDROP-REUSE"$ will transform the $"drop"$ into a $"dropru"$ finally getting `r <- dropru x; e'`.
 
-*$"RMATCH"$* - A very important rule that recieved quite a rework in our new ruleset is $"RMATCH"$. In the original paper any path $e_i$ must be derived successfully with $R$. In their ruleset this is done simple as for any branch the unused reuse variables will simply be dropped eventually using their $"RDROPR"$ rule. Our rule does the same, but $"RMATCH"$ will explicitly insert the drops for all the unused reuse variables for a given branch. 
-
-It is also worth noting that the returned $R'$ consists of the intersection of all $R'_i$ meaning that $"RMATCH"$ returns the reuse variables that is not used by any branch. Another approach that would seem viable would be to let $R'$ be the union of all returned $R'_i$, as in the reuse variables that might not be used. The problem with this approach is that now $R'$ contains reuse variables that might have been used, since it depends on which branch was taken, whereas the intersection approach returns the reuse variables that definitely was not consumed. Lastly drops are added in all branches to drop the reuse variables that are used in other branches to make sure that all reuse variables not in $R'$ are consumed somehow in all branches.
+*$"RMATCH"$* - A very important rule that recieved quite a rework in our new ruleset is $"RMATCH"$. In the original paper any branch $e_i$ must be derived successfully with $R$. In their ruleset this happens because for every branch the unused reuse variables will simply be dropped eventually using their $"RDROPR"$ rule. Our rule does the same, but $"RMATCH"$ will explicitly insert the drops for all the unused reuse variables of a given branch. 
 
 #figure(
   rect[#include "../figures/rmatch-figure.typ"],
   caption: [$"RMATCH"$ as seen in the original rules by Lorenzen & Leijen(Top) and the rewritten rule with explicit drops of unused reuse variables(Bottom)]
-)
+)<fig:rmatch-change>
+
+As seen in @fig:rmatch-change the returned $R'$ consists of the intersection of all $R'_i$ meaning that $"RMATCH"$ returns the reuse variables that are not used by any branch. 
+Another approach that would seem viable would be to let $R'$ be the union of all returned $R'_i$, as in the reuse variables at least one branch did not use. The problem with this approach is that now $R'$ contains reuse variables that might have been used in some branches, and we cannot simply drop these.
+
+Taking the intersection returns the reuse variables that definitely was not consumed. 
+Lastly the difference between unused reuse-tokens on the current branch $R'_i$ and reuse-tokens not used by any branch $R'$ must be the reuse-tokens specifically not used by the current branch, and for these we add drops, ensuring reuse tokens are consumed. 
+
+
 
 // should we talk about x:n being added to S? This is the only place we get a size of variables
 
