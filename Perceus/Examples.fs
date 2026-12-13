@@ -56,10 +56,25 @@ match(x) {
 end
 """
 
+let mutual_rec = """
+topfun make_even = fun i ->
+    match(i) {
+        Succ(j) {Succ(make_even2 j)}
+        Zero() -> Zero()
+    }
+; topfun make_even2 = fun i ->
+    match(i) {
+        Succ(j) {Succ(make_even j)}
+        Zero() {Succ(Zero())}
+    }
+; make_even Succ(Succ(Succ(Zero())))
+"""
+
 let all = [
     { Name = "map"; Source = map };
     { Name = "e1"; Source = e1 };
     { Name = "identity"; Source = identity };
     { Name = "predecessor"; Source = predecessor };
-    { Name = "shadowing"; Source = shadowing }
+    { Name = "shadowing"; Source = shadowing };
+    { Name = "mutual_recursion"; Source = mutual_rec}
 ]
