@@ -37,8 +37,8 @@ We represent the source language in F\# with the type `Expr`. Both `Id` and `C` 
 
 A data constructor has a name and an ordered list of fields. For example, ```fs Con ("Nil", [])``` represents an empty list. The grammar writes a constructed value as $C thin overline(v)$. Our `Con` accepts an expression for each field, so a field can contain an application such as `f x` in the `map` example below. A `Match` consists of an input expression and a list of branches. Each branch pairs a pattern with a body. The pattern introduces one variable per field, in order, and these variables are local to the branch body. Since `Nil` has no fields, its pattern introduces no bindings.
 
-== Top-level expressions
-Since $lambda^1$ does not allow recursion, which is an essential part of functional programming, we have introduced top-level expressions in our implementation. Lorenzen & Leijen gets around this by making their implementation in the Koka language, where recursion is inherintly allowed. Top-level expressions are defined at the start of a project and all top-level expressions can defined recursively and mutually recursive with other top-level expressions. 
+== Top-level functions
+Since $lambda^1$ does not allow recursion, which is an essential part of functional programming, we have introduced top-level functions in our implementation. Lorenzen & Leijen gets around this by making their implementation in the Koka language, where recursion is inherintly allowed. Top-level functions are defined at the start of a project and all top-level functions can be defined recursively and mutually recursively with other top-level functions. 
 #figure(
   kind: image,
   caption : [Implementation of `ITopExpr`],
@@ -49,7 +49,7 @@ Since $lambda^1$ does not allow recursion, which is an essential part of functio
     | ICont of IExpr
     ```]
 )
-An expression now starts as an `ITopExpr` ensuring that all top-level expressions are defined at the start, and once a continuation `Cont` is reached only normal expressions adhering to $lambda^1$ occurs. Top-level expressions will not be reference counted, as they will be global and should never be duplicated, dropped or reused. For the remainder of the paper when discussing Perceus and drop-guided reuse, top-level expressions will be mostly ignored.
+An expression now starts as an `ITopExpr` ensuring that all top-level functions are defined at the start, and once a continuation `Cont` is reached only normal expressions adhering to $lambda^1$ occurs. Top-level functions will not be reference counted, as they will be globally available and should never be duplicated, dropped or reused. For the remainder of the paper when discussing Perceus and drop-guided reuse, implementations and specifics regarding top-level functions will be mostly left out.
 
 == Example
 We will write examples in an F\# inspired syntax, but all examples can be parsed into an Expr type given above. A simple identity function :
