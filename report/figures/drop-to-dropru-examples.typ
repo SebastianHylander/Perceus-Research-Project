@@ -5,14 +5,14 @@
   column-gutter: 7pt,
   row-gutter: 4pt,
   align: left + top,
-  [*Reuse `x`*], [*Incompatible size*], [*Size not known*],
+  [*Size not known*], [*Incompatible size*], [*Reuse `x`*],
   ```ml
-match x with
-| Cons x1 x2 ->
-    ...
-    ru1 <- dropru x;
-    ...
-    Cons@ru1(y1, y2)
+let x = 
+  Cons(x1, x2) 
+in 
+  drop x;
+  ...
+  Cons(y1, y2)
   ```,
   ```ml
 match x with
@@ -23,11 +23,11 @@ match x with
     Cons(y1, y2, y3)
   ```,
   ```ml
-let x = 
-  Cons(x1, x2) 
-in 
-  drop x;
-  ...
-  Cons(y1, y2)
+match x with
+| Cons x1 x2 ->
+    ...
+    ru1 <- dropru x;
+    ...
+    Cons@ru1(y1, y2)
   ```,
 )
