@@ -86,7 +86,7 @@ After normalization, function arguments, constructor fields, and the input to a 
 )<fig:normalization>
 
 == Implementation
-Our function `normalize` implements the translation from $e$ to $floor.l e floor.r$ following the normalization rules from @fig:normalization. `normalize` takes a source expression of type `Expr` and returns an `IExpr`, our representation of the normalized syntax of #cite(<frame_limited_reuse>, form: "prose") shown in @fig:normalized-syntax. Each binding receives a fresh integer identifier so that later analyses can distinguish bindings with the same source name. Normalization adds the annotation $overline(z)$ to each lambda. The reference-counting and reuse passes later introduce `dup`, `drop`, and `dropru` which are marked with grey as they are not exposed to users of the language.
+Our function `_normalize` implements the translation from $e$ to $floor.l e floor.r$ following the normalization rules from @fig:normalization. `normalize` takes a source expression of type `Expr` and returns an `IExpr`, our representation of the normalized syntax of #cite(<frame_limited_reuse>, form: "prose") shown in @fig:normalized-syntax. Each binding receives a fresh integer identifier so that later analyses can distinguish bindings with the same source name. Normalization adds the annotation $overline(z)$ to each lambda. The reference-counting and reuse passes later introduce `dup`, `drop`, and `dropru` which are marked with grey as they are not exposed to users of the language.
 
 #figure(
   kind: image,
@@ -155,7 +155,7 @@ We implement Perceus as a recursive function taking an IExpr and a context, and 
   caption : [Implementation of the Perceus algorithm example],
   align(left)[
     ```ml
-    let rec perceus (e : IExpr) (ctx : Context) : IExpr = 
+    let rec _perceus (e : IExpr) (ctx : Context) : IExpr = 
         match e with
         ...
         | IApp(e, x) when is_borrowed x ctx -> // sapp-dup
@@ -275,7 +275,7 @@ Like when implementing Perceus, our rules in @fig:reuse-rules are deterministic 
   caption : [Implementation of reuse analysis example],
   align(left)[
     ```fs
-    let rec reuse (s: Map<IId, int>) (e : IExpr) (r: Map<IId, int>)
+    let rec _reuse (s: Map<IId, int>) (e : IExpr) (r: Map<IId, int>)
                                             : (IExpr * Map<IId, int>) statemonad = 
         match e with
         | Drop(x, e) -> // RDROP-REUSE && RDROP1 && RDROP2
