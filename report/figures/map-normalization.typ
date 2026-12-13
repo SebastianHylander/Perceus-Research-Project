@@ -6,8 +6,8 @@
   row-gutter: 4pt,
   align: left + top,
   [*Fresh identifiers*], [*Original names*], [*Shortened notation*],
-  ```fs
-  let var0 =
+  ```ml
+  topfun var0 =
     fun var1 -> fun var2 ->
       let var13 = var1 in
       match var13 with
@@ -18,8 +18,8 @@
           var5 var6
         in ...
   ```,
-  ```fs
-  let map =
+  ```ml
+  topfun map =
     fun xs -> fun f ->
       let var13 = xs in
       match var13 with
@@ -30,8 +30,8 @@
           var5 var6
         in ...
   ```,
-  ```fs
-  let map =
+  ```ml
+  topfun map =
     fun xs -> fun f ->
       match xs with
       | Cons x xx ->

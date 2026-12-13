@@ -16,44 +16,61 @@ We base the syntax of our source language on $lambda^1$, the linear resource cal
 In an application $e_1 thin e_2$, the first expression denotes the function and the second its argument. A lambda $lambda x. thin e$ binds its parameter $x$ in the body $e$. A $"let" space x = e_1 space "in" space e_2$ expression introduces a name $x$ for $e_1$ that can be used in $e_2$. Variables are lexically scoped. For example, in $"let" space x = A space "in" space ("let" space x = B space "in" space x)$, the final $x$ refers to the inner binding.
 
 We represent the source language in F\# with the type `Expr`. Both `Id` and `C` are type synonyms for `string`. An `Id` names a variable and a `C` names a data constructor.
+#figure(
+  kind: image,
+  caption : [Implementation of $lambda^1$ in F\#],
+  align(left)[
+  ```fs
+  type Pattern = C * Id list
 
-```fs
-type Pattern = C * Id list
+  type Expr =
+    | Var of Id
+    | Lam of Id * Expr
+    | App of Expr * Expr
+    | Let of Id * Expr * Expr
+    | Match of Expr * (Pattern * Expr) list
+    | Con of C * Expr list
+  ``` 
+  ]
+)
 
-type Expr =
-  | Var of Id
-  | Lam of Id * Expr
-  | App of Expr * Expr
-  | Let of Id * Expr * Expr
-  | Match of Expr * (Pattern * Expr) list
-  | Con of C * Expr list
-```
 
 A data constructor has a name and an ordered list of fields. For example, ```fs Con ("Nil", [])``` represents an empty list. The grammar writes a constructed value as $C thin overline(v)$. Our `Con` accepts an expression for each field, so a field can contain an application such as `f x` in the `map` example below. A `Match` consists of an input expression and a list of branches. Each branch pairs a pattern with a body. The pattern introduces one variable per field, in order, and these variables are local to the branch body. Since `Nil` has no fields, its pattern introduces no bindings.
 
-== Top-level expressions
-Since $lambda^1$ does not allow recursion, which is an essential part of functional programming, we have introduced top-level expressions in our implementation. Lorenzen and Leijen gets around this by making their implementation in the Koka language, where recursion is inherintly allowed. Top-level expressions are defined at the start of a project and all top-level expressions can defined recursively and mutually recursive with other top-level expressions. 
-```fs
-type ITopExpr =
-| IFun of IId * IExpr * ITopExpr
-| ICont of IExpr
-```
-An expression now starts as an `ITopExpr` ensuring that all top-level expressions are defined at the start, and once a continuation `Cont` is reached only normal expressions adhering to $lambda^1$ occurs. Top-level expressions will not be reference counted, as they will be global and should never be duplicated, dropped or reused. For the remainder of the paper when discussing Perceus and drop-guided reuse, top-level expressions will be mostly ignored.
+== Top-level functions
+Since $lambda^1$ does not allow recursion, which is an essential part of functional programming, we have introduced top-level functions in our implementation. Lorenzen & Leijen gets around this by making their implementation in the Koka language, where recursion is inherintly allowed. Top-level functions are defined at the start of a project and all top-level functions can be defined recursively and mutually recursively with other top-level functions. 
+#figure(
+  kind: image,
+  caption : [Implementation of `ITopExpr`],
+  align(left)[
+    ```fs
+    type ITopExpr =
+    | IFun of IId * IExpr * ITopExpr
+    | ICont of IExpr
+    ```]
+)
+An expression now starts as an `ITopExpr` ensuring that all top-level functions are defined at the start, and once a continuation `Cont` is reached only normal expressions adhering to $lambda^1$ occurs. Top-level functions will not be reference counted, as they will be globally available and should never be duplicated, dropped or reused. For the remainder of the paper when discussing Perceus and drop-guided reuse, implementations and specifics regarding top-level functions will be mostly left out.
 
 == Example
 We will write examples in an F\# inspired syntax, but all examples can be parsed into an Expr type given above. A simple identity function :
 ```fs let id = fun x -> x in id end``` will be parsed as the Expr ```fs Let ("id", Lam ("x", Var "x"), Var "id")```. Similarly to Lorenzen & Leijinn(p.3), we will use a map function to show an example of drop-guided reuse.
 
-```ml
-let map = fun xs -> fun f ->
-    match(xs) {
-        Cons(x,xx) {
-            Cons (f x, map xx f)
+#figure(
+  kind: image,
+  caption : [Running example of an implementation of a map function],
+  align(left)[
+    ```ml
+    topfun map = fun xs -> fun f ->
+        match(xs) {
+            Cons(x,xx) {
+                Cons (f x, map xx f)
+            }
+            Nil() -> Nil()
         }
-        Nil() -> Nil()
-    }
-in map end
-```
+    ; map
+    ```
+  ]
+)
 There is no type system in our language, but this function takes a list `xs` and a function `f` as arguments. As an `Expr` this is a `Con` and a `Lam`.  It then matches `xs` to see if there are elements left in the list, if so it applies `f` to the first element, and recursively calls `xx` with the same function.
 
 We use `map` to illustrate how a result list can reuse the locations of uniquely owned `Cons` cells from the input list.
@@ -65,11 +82,11 @@ We use `map` to illustrate how a result list can reuse the locations of uniquely
 After normalization, function arguments, constructor fields, and the input to a `match` are all variables. If one of these positions originally contains a compound expression, a `let` binding gives its result a name. The reference-counting analysis can then track uses of that result through its variable.
 #figure(
   rect[#include "../figures/translation-rules.typ"],
-  caption: [Translation from $lambda^1$ to $lambda^(1n)$ by Lorenzen and Leijen. ]
+  caption: [Translation from $lambda^1$ to $lambda^(1n)$ by Lorenzen & Leijen. ]
 )<fig:normalization>
 
 == Implementation
-Our function `normalize` implements the translation from $e$ to $floor.l e floor.r$ following the normalization rules from @fig:normalization. `normalize` takes a source expression of type `Expr` and returns an `IExpr`, our representation of the normalized syntax of #cite(<frame_limited_reuse>, form: "prose") shown in @fig:normalized-syntax. Each binding receives a fresh integer identifier so that later analyses can distinguish bindings with the same source name. Normalization adds the annotation $overline(z)$ to each lambda. The reference-counting and reuse passes later introduce `dup`, `drop`, and `dropru` which are marked with grey as they are not exposed to users of the language.
+Our function `_normalize` implements the translation from $e$ to $floor.l e floor.r$ following the normalization rules from @fig:normalization. `normalize` takes a source expression of type `Expr` and returns an `IExpr`, our representation of the normalized syntax of #cite(<frame_limited_reuse>, form: "prose") shown in @fig:normalized-syntax. Each binding receives a fresh integer identifier so that later analyses can distinguish bindings with the same source name. Normalization adds the annotation $overline(z)$ to each lambda. The reference-counting and reuse passes later introduce `dup`, `drop`, and `dropru` which are marked with grey as they are not exposed to users of the language.
 
 #figure(
   kind: image,
@@ -83,18 +100,24 @@ For `let x = e1 in e2`, normalization also records the free variables of `e2`. P
 
 In our definition of `IExpr` below, the final field of `ILam` stores the free variables of the function body, and the final field of `ILet` stores the free variables of `e2`. Now IId is a type synonym for `int` while `IC` remains a type synonym for `string`.
 
-```fs
-type IExpr =
-  | IVar of IId
-  | ILam of IId * IExpr * IId Set
-  | IApp of IExpr * IId
-  | ILet of IId * IExpr * IExpr * IId Set
-  | IMatch of IId * (IPattern * IExpr) list
-  | ICon of IC * IId list * IId Option
-  | Dup of IId * IExpr
-  | Drop of IId * IExpr
-  | DropRu of IId * IId * IExpr
-```
+#figure(
+  kind: image,
+  caption : [Implementation of $lambda^(1n)$ in F\#],
+  align(left)[
+    ```fs
+    type IExpr =
+      | IVar of IId
+      | ILam of IId * IExpr * IId Set
+      | IApp of IExpr * IId
+      | ILet of IId * IExpr * IExpr * IId Set
+      | IMatch of IId * (IPattern * IExpr) list
+      | ICon of IC * IId list * IId Option
+      | Dup of IId * IExpr
+      | Drop of IId * IExpr
+      | DropRu of IId * IId * IExpr
+    ```
+  ]
+)
 == Result of normalization
 @fig:map-normalization shows the same example of `map` in three forms. The left panel shows the direct output of normalization. To ensure that new variables are fresh, we alpha-rename all existing variables while doing normalization. For pretty printing code for this report we can restores the original names, as seen in the middle panel, but our implementation uses the alpha-renamed variables. 
 
@@ -113,7 +136,7 @@ From the examples in Lorenzen & Leijens paper, and the purpose of the normalizat
 After the language have been normalized the next step is to insert the reference counting operations dup and drop. Reinking et al. introduced the Perceus algorithm to do this. By keeping track of variable ownership, the algorithm can drop a variable as soon as it is no longer used. We call a program _cycle-free_ if no heap object ever refers back to itself, either directly or through a chain of other objects. Given a cycle-free program the resulting output of Perceus is garbage-free, where only live references are retained.
 
 
-The Percus paper introduced the linear resource calculus $lambda^1$ to formalize this. They use 2 environments: the borrowed environment Δ and a linear environment Γ, with which they defined syntax-directed rules that specificed the Perceus algorithm.  
+The Percus paper introduced the linear resource calculus $lambda^1$ to formalize this. They use 2 environments: the borrowed environment Δ and a linear environment Γ of owned variables, with which they defined syntax-directed rules that specificed the Perceus algorithm.  
 
 With the extra normalization step, Lorenzen & Leijen were able to simplify the Perceus algorithm and defined the $lambda^(1n)$ language. Specifically, they only split the owned environment Γ in the let rule, and not in the app and con rules, which made the language much simpler.
 
@@ -127,21 +150,31 @@ To easily reason about the implementation of $lambda^(1n)$ we defined a determin
 == Implementation
 Since the rules in @fig:syntax-directed-perceus are syntax-directed, we were able to apply each rule directly in our implementation and annotate them with their formal specification.  
 We implement Perceus as a recursive function taking an IExpr and a context, and returning the modified IExpr. As a simple example we can see the SAPP-DUP implementation:
-```ml
-let rec perceus (e : IExpr) (ctx : Context) : IExpr = 
-    match e with
-    ...
-    | IApp(e, x) when is_borrowed x ctx -> // sapp-dup
-        let e' = perceus e ctx
-        Dup(x, IApp(e', x)) 
-```
+#figure(
+  kind: image,
+  caption : [Implementation of the Perceus algorithm example],
+  align(left)[
+    ```ml
+    let rec _perceus (e : IExpr) (ctx : Context) : IExpr = 
+        match e with
+        ...
+        | IApp(e, x) when is_borrowed x ctx -> // sapp-dup
+            let e' = perceus e ctx
+            Dup(x, IApp(e', x)) 
+    ```
+  ]
+)
 The condition $x in Delta$ is a when-clause using the helper function `is_borrowed` to check that x is in the borrowed context, and the evaluation $Delta | Gamma tack_s e ~> e'$ happens with a recursive call. To add a `Dup` we simply wrap the `IApp` in a `Dup` and we return this as the final result. To keep the implementation simple, if no case match, the function simply throws an error indicating that the derivation is not possible.
 
 == Result of running Perceus
 Running our implementation of Perceus on the normalized map example from @sec:normalization, we can see the added dup and drop operations:  
-```ml
-let map =
-  dup map; fun xs ->
+#figure(
+  kind: image,
+  caption : [The map function after running the Perceus algorithm],
+  align(left)[
+  ```ml
+topfun map = 
+  fun xs ->
     fun f ->
       match xs with
       | Cons x xx ->
@@ -151,12 +184,11 @@ let map =
           var5 f
         in
         Cons(var6, var7)
-      | Nil -> drop f; drop xs; drop map; Nil
-in
-map
-```
-The first dup added is `dup map`. This occurs because map is recursive. Then $"SLAM"$ for `fun xs ->` sees that map is not in the owned set and is free in the following lambda, therefore a dup is added.
-Next 2 dups and a drop opertaion is added at the start of the first match case. This is the $"SMATCH"$ rule that always dups elements of the matching case, then because `xs` is not used in the case it is dropped. 
+      | Nil -> drop f; drop xs; Nil
+  ; map
+  ``` ]
+)<fig:example_perceus>
+The first change is that 2 dups and a drop operation is added at the start of the first match case. This is the $"SMATCH"$ rule that always dups elements of the matching case, then because `xs` is not used in the case it is dropped. 
 On the same line a dup of `f` is also added. This is added because `f` is both applied to x, and passed in the recursive call.
 The Nil case simply drops `f`, `xs` and `map` following $"SMATCH"$, because none of them are used. 
 Apart from the dup and drop of the `map` function, our result matches the output that Lorenzen & Leijinn (p. 4) got after running Perceus. 
@@ -170,7 +202,7 @@ With the dup and drop operations added by the Perceus algorithm, as described in
 Lorenzen & Leijen made a set of rules (@fig:ll-reuse) to describe the language. This algorithm makes use of two sets $S, R$. $S$ maps variables to their heap size, if it is known, while $R$ maps reuse tokens to their available heap size.
 #figure(
   rect[#include "../figures/l-l-reuse-rules.typ"],
-  caption: [Lorenzen and Leijens rules for drop-guided reuse, as seen in fig. 7 of @frame_limited_reuse]
+  caption: [Lorenzen & Leijens rules for drop-guided reuse, as seen in fig. 7 of @frame_limited_reuse]
 )<fig:ll-reuse>
 
 This algorithm heavily relies on the rule $"rdropr"$ which essentially drops a reuse variable if the expression can be evaluated without the reuse variable present. This is ambiguous as the placements of these drops can be anywhere in the evaluation as long as all reuse variables are dropped before a leaf. 
@@ -204,20 +236,33 @@ The new representation of reuse variables allows us to explicitly make the check
 
 To make sure that these rules are still frame limited we maintain the invariance that for all judgements $S \u{22A9} e | R ~> e' | R'$ we have $R' subset.eq R$. This ensures that a reuse variable can never be propagated further back than its origin. This is especially important in $"RMATCH"$ as it allows us to drop all the unused reuse variables immediatly when entering a given branch, as well as $"RLET"$ as it allows us to pass $R'$ directly into the next evaluation of $e_2$ since $R'$ only consists of reuse variables that was already part of $R$ and have not been used by $e_1$. 
 
-Furthermore Lorenzen & Leijen mentioned that their implementation depended on the runtime evaluation to recognize $"drop r; C" overline("x")$ as a reuse opportunity. We have decided to assign a reuse token to a constructor if there exists a reuse variable mapping to a fitting heap size, as seen in $"RCON-REUSE"$.
+Furthermore Lorenzen & Leijen mentioned that their implementation depended on the runtime evaluation to recognize $"drop r; C" overline("x")$ as a reuse opportunity. We have decided to assign a reuse token to a constructor if there exists a reuse variable mapping to a fitting heap size, as seen in $"RCON-REUSE"$. This is to seperate dropped reuse tokens from consumed reuse tokens. In Lorenzen & Leijens implementation the runtime evaluation patternmatches to find a potential reuse opportunity and only then verify that the heapsize fits for the new variable. In our implementation we only drop reuse tokens that are not used, and assign reuse tokens explicitly to a data constructor if they are going to be used to avoid this check on runtime.
 
 == Clarification and discussion of reuse rules
 \
-*From $"drop"$ to $"dropru"$* - When the derivation encounters a $"drop"$ there are three different rules that will determine whether to rewrite to a $"dropru"$, $"RDROP"_1, "RDROP"_2$ and $"RDROP-REUSE"$. If the size of the dropped variable $x$ is unknown and thus not in $S$, then $"RDROP"_1$ will not change the $"drop"$. If on the other hand the size of $x$ is known a fresh reuse variable $r$ is made and added to the evaluation of the contiuation. Then depending on whether $r$ is present in the returned $R'$, either $"RDROP"_2$ or $"RDROP-REUSE"$ will be used. If $r$ is in $R'$ then it means that the reuse variable was never consumed and $"RDROP"_2$ will keep the $"drop"$ as it is, if on the other hand $"r"$ is not in $R'$ it means that it was consumed and there is a reuse opportunity in which case $"RDROP-REUSE"$ will transform the $"drop"$ into a $"dropru"$.
+*From $"drop"$ to $"dropru"$* - When the derivation encounters a $"drop"$ there are three different rules that will determine whether to rewrite to a $"dropru"$, $"RDROP"_1, "RDROP"_2$ and $"RDROP-REUSE"$. If for example we have expression `drop x; e`, if the size of the dropped variable $x$ is unknown and thus $x:n in.not S$, then $"RDROP"_1$ will not change the $"drop"$, as seen in the first example of @fig:dropru_examples, where the size of `x` is not known and no reuse happen even though it has the same size as the new cons. If on the other hand the size of $x$ is known, ($x:n in S$) a fresh reuse variable $r$ is made and added to the evaluation of the continuation. 
+Then depending on whether $r$ is present in the returned $R'$, either $"RDROP"_2$ or $"RDROP-REUSE"$ will be used. If $r in R'$ then it means that the reuse variable was never consumed, $"RDROP"_2$ will therefore not change the $"drop"$, as seen in the second example where the size of `x` and the new cons do not match. but if $"r" in.not R'$ it means that it was consumed and there is a reuse opportunity in which case $"RDROP-REUSE"$ will transform the $"drop"$ into a $"dropru"$ finally getting `r <- dropru x; e'`. This can be seen in the last example where `x` has a known size equal to the size of the new cons, meaning that a reuse token `ru1` is made by `dropru`, and assigned to the new cons.
 
-*$"RMATCH"$* - A very important rule that recieved quite a rework in our new ruleset is $"RMATCH"$. In the original paper any path $e_i$ must be derived successfully with $R$. In their ruleset this is done simple as for any branch the unused reuse variables will simply be dropped eventually using their $"RDROPR"$ rule. Our rule does the same, but $"RMATCH"$ will explicitly insert the drops for all the unused reuse variables for a given branch. 
+#figure(
+  kind: image,
+  caption: [Examples of drop to dropru decision],
+  include "../figures/drop-to-dropru-examples.typ"
+)<fig:dropru_examples>
 
-It is also worth noting that the returned $R'$ consists of the intersection of all $R'_i$ meaning that $"RMATCH"$ returns the reuse variables that is not used by any branch. Another approach that would seem viable would be to let $R'$ be the union of all returned $R'_i$, as in the reuse variables that might not be used. The problem with this approach is that now $R'$ contains reuse variables that might have been used, since it depends on which branch was taken, whereas the intersection approach returns the reuse variables that definitely was not consumed. Lastly drops are added in all branches to drop the reuse variables that are used in other branches to make sure that all reuse variables not in $R'$ are consumed somehow in all branches.
+*$"RMATCH"$* - A very important rule that recieved quite a rework in our new ruleset is $"RMATCH"$. In the original paper any branch $e_i$ must be derived successfully with $R$. In their ruleset this happens because for every branch the unused reuse variables will simply be dropped eventually using their $"RDROPR"$ rule. Our rule does the same, but $"RMATCH"$ will explicitly insert the drops for all the unused reuse variables of a given branch. 
 
 #figure(
   rect[#include "../figures/rmatch-figure.typ"],
   caption: [$"RMATCH"$ as seen in the original rules by Lorenzen & Leijen(Top) and the rewritten rule with explicit drops of unused reuse variables(Bottom)]
-)
+)<fig:rmatch-change>
+
+As seen in @fig:rmatch-change the returned $R'$ consists of the intersection of all $R'_i$ meaning that $"RMATCH"$ returns the reuse variables that are not used by any branch. 
+Another approach that would seem viable would be to let $R'$ be the union of all returned $R'_i$, as in the reuse variables at least one branch did not use. The problem with this approach is that now $R'$ contains reuse variables that might have been used in some branches, and we cannot simply drop these.
+
+Taking the intersection returns the reuse variables that definitely was not consumed. 
+Lastly the difference between unused reuse-tokens on the current branch $R'_i$ and reuse-tokens not used by any branch $R'$ must be the reuse-tokens specifically not used by the current branch, and for these we add drops, ensuring reuse tokens are consumed. 
+
+
 
 // should we talk about x:n being added to S? This is the only place we get a size of variables
 
@@ -225,34 +270,41 @@ It is also worth noting that the returned $R'$ consists of the intersection of a
 
 == Implementation
 Like when implementing Perceus, our rules in @fig:reuse-rules are deterministic and simple to implement in F\#. As an example of this we show the implementation of the $"DROP"_1$, $"DROP"_2$ and $"RDROP-REUSE"$ rules.
-```fs
-let rec reuse (s: Map<IId, int>) (e : IExpr) (r: Map<IId, int>)
-                                        : (IExpr * Map<IId, int>) statemonad = 
-    match e with
-    | Drop(x, e) -> // RDROP-REUSE && RDROP1 && RDROP2
-        match s.TryFind x with
-        | None ->  reuse s e r >>= fun (e', r') -> //RDROP1
-            ret ( Drop(x, e'), r')
-        | Some n -> 
-            inc_counter_monad () >>= fun r_key -> 
-            reuse s e (Map.add r_key n r) >>= fun (e', r') ->
-            if Map.containsKey r_key r' then // RDROP2
-                ret ( Drop(x, e'), Map.remove r_key r')
-            else // RDROP-REUSE
-                ret ( DropRu(x, r_key, e'), r')
-    ...
-```
-The function takes a `s` a Map from `IId` to `int` corresponding to $S$, it takes an `IExpr` `e` which is the expression being evaluated and it takes `r` which is a Map from `IId` to `int` corresponding to $R$. When evaluating a `Drop` we first check if we know the size of `x`, which happens if x is in `s`. If the size is not known we recursively evaluate `e'` and keep the `Drop` as defined by $"RDROP"_1$. If on the other hand x's heap size is known a fresh reuse variable `r_key` is made and `e'` is evaluated with `r_key` added to the potential reuse variables `r`. After the recursive call we check if `r_key` is in the returned `r'` keeping the `Drop` if it is defined by $"RDROP"_2$ and otherwise transforming the `Drop` to a `DropRu` if `r_key` had been consumed, defined by $"RDROP-REUSE"$. The implementation makes use of a state monad, which is keeping a global counter used for making fresh reuse variables throughout the reuse analysis. 
+#figure(
+  kind: image,
+  caption : [Implementation of reuse analysis example],
+  align(left)[
+    ```fs
+    let rec _reuse (s: Map<IId, int>) (e : IExpr) (r: Map<IId, int>)
+                                            : (IExpr * Map<IId, int>) statemonad = 
+        match e with
+        | Drop(x, e) -> // RDROP-REUSE && RDROP1 && RDROP2
+            match s.TryFind x with
+            | None ->  reuse s e r >>= fun (e', r') -> //RDROP1
+                ret ( Drop(x, e'), r')
+            | Some n -> 
+                inc_counter_monad () >>= fun r_key -> 
+                reuse s e (Map.add r_key n r) >>= fun (e', r') ->
+                if Map.containsKey r_key r' then // RDROP2
+                    ret ( Drop(x, e'), Map.remove r_key r')
+                else // RDROP-REUSE
+                    ret ( DropRu(x, r_key, e'), r')
+        ...
+    ```
+  ]
+)
+The function takes a `s` a Map from `IId` to `int` corresponding to $S$, it takes an `IExpr` `e` which is the expression being evaluated and it takes `r` which is a Map from `IId` to `int` corresponding to $R$. When evaluating a `Drop` we first check if we know the size of `x`, which happens if x is in `s`. If the size is not known we recursively evaluate `e'` and keep the `Drop` as defined by $"RDROP"_1$. If on the other hand x's heap size is known a fresh reuse variable `r_key` is made and `e'` is evaluated with `r_key` added to the potential reuse variables `r`. After the recursive call we check if `r_key` is in the returned `r'` keeping the `Drop` if it is defined by $"RDROP"_2$ and otherwise transforming the `Drop` to a `DropRu` if `r_key` had been consumed, defined by $"RDROP-REUSE"$. The implementation makes use of a state monad, which is keeping a global counter used for making fresh reuse variables throughout the reuse analysis. We decided not to include $R$ in this statemonad in order to keep the implementation close to the rules and clearly show how $R$ is modified throughout the analysis.
 
 == Result of running drop-guided reuse
 
-Applying drop-guided reuse to the map example we gives the following output:
+Applying drop-guided reuse to the map example (@fig:example_perceus) we gives the following output:
 #figure(
   kind: image,
   caption: [The map function after running drop-guided reuse.],
+  align(left)[
 ```ml
-let map =
-  dup map; fun xs ->
+topfun map = 
+  fun xs ->
     fun f ->
       match xs with
       | Cons x xx ->
@@ -262,10 +314,11 @@ let map =
           var5 f
         in
         Cons@ru1(var6, var7)
-      | Nil -> drop f; ru2 <- dropru xs; drop map; Nil@ru2
-in
-map
+      | Nil -> drop f; ru2 <- dropru xs; Nil@ru2
+; map
 ```
+  ]
+
 )<fig:map-reuse>
 
 Two reuse-tokens are created, and we print these as `ru1 <- dropru x` where dropru drops `x` and creates the reuse token `ru1`. 
@@ -276,7 +329,7 @@ Map can now avoid make new memory cells, and simply reuse the existing ones whil
 
 = Interpreter and heap semantics
 
-Our interpreter evaluates the `IExpr` produced by Perceus and drop-guided reuse. We follow the heap semantics of #cite(<frame_limited_reuse>, form: "prose"), shown in @fig:heap-semantics. A configuration $sans(upright(H)) med | med e$ pairs the heap with the current expression. A heap entry $x scripts(↦)^n v$ gives the value $v$ stored at $x$ and its reference count $n$. The arrow $scripts(arrow.r.long)_r$ relates a configuration to the one reached after a single evaluation step. For example, in the context $"let" space x = square.stroked space "in" space e$, the hole marks the right-hand side of the binding. The evaluation rule lets that expression take a step while the body $e$ waits.
+Our interpreter evaluates the `IExpr` produced by Perceus and drop-guided reuse. We follow the heap semantics of #cite(<frame_limited_reuse>, form: "prose"), shown in @fig:heap-semantics. A configuration $sans(upright(H)) med | med e$ pairs the heap with the current expression. A heap entry $x scripts(↦)^n v$ denotes the value $v$ stored at $x$ with the reference count $n$. The arrow $scripts(arrow.r.long)_r$ relates a configuration to the one reached after a single evaluation step. For example, in the context $"let" space x = square.stroked space "in" space e$, the hole marks the right-hand side of the binding. The evaluation rule lets that expression take a step while the body $e$ waits.
 
 #figure(
   kind: image,
@@ -284,38 +337,50 @@ Our interpreter evaluates the `IExpr` produced by Perceus and drop-guided reuse.
   caption: [Reference-counted heap semantics for $lambda^(1n)$, from Figure 5 of #cite(<frame_limited_reuse>, form: "prose").],
 ) <fig:heap-semantics>
 
-Evaluating a lambda or constructor allocates a fresh heap entry with a reference count of one. A `dup` increments the count. When we drop a reference, the current count determines which heap rule applies. If the count is greater than one, $(italic("drop")_r)$ decrements it and the value stays in the heap. If we drop the last reference, $(italic("dlam")_r)$ or $(italic("dcon")_r)$ removes the entry and introduces a `drop` for each captured reference or constructor field, respectively. Each of these drops in turn checks the count of the object it reaches.
+Evaluating a lambda or constructor, $(italic("lam")_r)$ and $(italic("con")_r)$, allocates a fresh heap entry with a reference count of one. A `dup` is evaluated with $(italic("dup")_r)$ and increments the count. When we drop a reference, the current reference count determines which heap rule applies. If the count is greater than one, $(italic("drop")_r)$ decrements it and the value stays in the heap. If we are dropping the last reference, $(italic("dlam")_r)$ or $(italic("dcon")_r)$ removes the entry and introduces a `drop` for each captured reference or constructor field, respectively. Each of these drops in turn checks the count of the object it reaches.
 
-The `Cons` branch of the `map` example in @fig:map-reuse illustrates how these rules work with the instructions inserted by Perceus. Matching gives `x` and `xx` names for the head and tail of `xs`. Perceus inserts `dup xx; dup x` so the branch owns a reference to each child before `dropru xs`. If `xs` is uniquely owned, releasing its two field references leaves both children alive for `f x` and `map xx f`.
+Similarly, evaluating a `dropru` the reference count determines which rule applies. If the count is greater than one, $(italic("drop")_(r u))$ decrements it and produces a token with the unit value `()`. Dropping the last reference to a `Lam`, $(italic("dlam")_(r u))$ removes the entry and produces a token with the unit value `()` and a `drop` for each captured reference. Dropping the last reference to a `Con`, $(italic("dcon")_(r u))$ removes the entry and produces a token with one unit placeholder per field, a `drop` for each child, and a reference to the original constructor which we save as the reuse token.
 
-The call `(dup f; f) x` from the example, shows why function application performs reference-counting operations at runtime too. Perceus inserts `dup f` because `map` needs `f` again for the recursive call. When the interpreter applies `f`, the application rule $(italic("app")_r)$ looks up the closure that `f` refers to. It duplicates each reference captured by that closure, then drops the reference to `f` consumed by this call. The function body thus owns its captured references even if the call releases the last reference to the closure.
+The `Cons` branch of the `map` example in @fig:map-reuse illustrates how these rules work with the instructions inserted by Perceus. Matching is evaluated with $(italic("match")_r)$ and gives the names `x` and `xx` to the head and tail of `xs`. Perceus inserts `dup xx; dup x` so the branch owns a reference to each child before `dropru xs`. If `xs` is uniquely owned `dropru xs` is evaluated with $(italic("dcon")_(r u) )$ rule that assigns the reuse token to `xs`, and drops its two field references. But since  `xx` and `x` was dupped, both children still alive for `f x` and `map xx f`.
+
+The call `(dup f; f) x` from the code, is an example of function application and shows reference-counting operations are performed at runtime too. Perceus inserted `dup f` because `map` later needed `f` again for the recursive call. When the interpreter applies `f`, the application rule $(italic("app")_r)$ looks up the closure that `f` refers to. It duplicates each reference captured by that closure, then drops the reference to `f` that is consumed by this call. The function body thus owns its captured references, even when called multiple times and even if the call releases the last reference to the closure.
 
 == Implementation
 
-We represent a heap location (`Loc`) as an integer. The environment maps each normalized variable identifier (`IId`) to a location, and the heap maps each location to a `HeapEntry` holding an integer reference count (`rc`) and a value (`VClosure` or `VCon`).
+We represent a heap location (`Loc`) as a type synonym for an integer. The environment maps each normalized variable identifier (`IId`) to a location, and the heap maps each location to a `HeapEntry`. A `HeapEntry` holds an integer reference count (`rc`) a value (`VClosure` or `VCon`), an optional `ReuseTarget` and a boolean for tracking top level expressions to ensure these entries are not dropped. `ReuseTarget` is set only for reuse tokens which are stored on the heap and created by `dropru` pointing to the original constructor that was dropped.
+
 A `State` record carries the current heap (`heap`) and the next fresh location (`nextLoc`) between evaluation steps. We start with an empty heap and `nextLoc` set to zero. When a rule requires a fresh location, we store the new entry at `nextLoc` and increment the counter by one.
 
-We implement the substitutions in @fig:heap-semantics by extending the environment. For example, when `xs` matches `Cons(x, xx)`, we bind `x` and `xx` to the two field locations stored in the constructor. The fields stay at those locations.
+We implement the substitutions in @fig:heap-semantics by extending the environment. For example, when `xs` matches `Cons(x, xx)` of the same length, we bind `x` and `xx` to the two fields of `xs`.
 
 Where the heap rules introduce `dup` and `drop` steps, our interpreter performs them directly on heap locations. The `IApp` case calls `dupLoc` on each location in the closure's environment before calling `dropLoc` on the closure. The same `dropLoc` function handles the recursive drops when an entry loses its last reference.
 
-The three reuse rules at the bottom of @fig:heap-semantics describe what happens when we evaluate `r <- dropru xs`. Our function `dropReuseLoc` drops one reference to `xs` and returns the location of a token, which we bind to `r`. If `xs` is shared, its other references still need the original value, so the token contains the unit value `()`. Dropping a uniquely owned closure also produces a unit token and drops the captured references. For a uniquely owned constructor, we create a token with one fresh unit placeholder per field and drop the references to the original children. The token has its own heap location, and its `reuseTarget` records the location of the original constructor.
+The three reuse rules at the bottom of @fig:heap-semantics describe what happens when we evaluate `r <- dropru xs`. Our function `dropReuseLoc` drops one reference to `xs` and returns the location of a token, which we bind to `r`. 
+If `xs` is shared it cannot be reused and its other references still need the original value, so the token contains the unit value `()` with no `ReuseTarget`.
+Dropping a uniquely owned closure also produces a unit token and drops the captured references. For a uniquely owned constructor, we create a token with one fresh unit placeholder per field and drop the references to the original children.
 
-The `ICon` case looks up the field locations and passes the indicated token to `allocWithReuse` when the constructor has a reuse annotation.
+The main part of our interpreter is the `_evalc` function which evaluates an `IExpr` in a given environment and state, returning the location of the resulting heap entry and the updated state. 
+When evaluating an `ICon` we look up its field locations and pass the indicated reuse token to `allocWithReuse` when the constructor has a reuse annotation.
 
 #figure(
   kind: image,
   caption: [Implementation of the `ICon` case in our interpreter.],
-```ml
-| ICon (c, xs, ru) ->
-    let fields = xs |> List.map (fun x -> env[x])
-    match ru with
-    | None -> alloc (VCon (c, fields)) state
-    | Some r -> allocWithReuse env[r] c fields state
-```
+  align(left)[
+    ```ml
+    | ICon (c, xs, ru) ->
+        let fields = xs |> List.map (fun x -> env[x])
+        match ru with
+        | None -> alloc (VCon (c, fields)) state |> cont
+        | Some r -> allocWithReuse env[r] c fields state |> cont
+    ```
+  ]
 ) <fig:interpreter-implementation>
 
-In @fig:interpreter-implementation, `allocWithReuse` consumes the token. If it has a reuse target, a reference count of one, and the same number of fields as the new constructor, we store the result at the target. Otherwise we allocate a fresh location. Our interpreter models the heap with an immutable F\# `Map`. On successful reuse, it creates a new `HeapEntry` for the result and stores it under the original integer key in an updated map. The old and new constructor values are separate F\# objects whose storage is managed by the .NET runtime. Reusing a location therefore still requires the allocation cost that updating the original constructor in place would avoid.
+In @fig:interpreter-implementation, `allocWithReuse` consumes the token. If it has a reuse target, a reference count of one, and the same number of fields as the new constructor, we store the result at the target. Otherwise we allocate a fresh location. 
+
+/*
+Because our interpreter models the heap with an immutable F\# `Map`, on successful reuse it creates a new `HeapEntry` for the result and stores it under the original integer key in an updated map. The old and new constructor values are separate F\# objects whose storage is managed by the .NET runtime. Because we do not utilize direct memory access, reusing a location therefore still requires the allocation cost that updating the original constructor in place would avoid.
+*/
 
 /*
 == Materials
