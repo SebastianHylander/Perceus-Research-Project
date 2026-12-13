@@ -320,7 +320,7 @@ Map can now avoid make new memory cells, and simply reuse the existing ones whil
 
 = Interpreter and heap semantics
 
-Our interpreter evaluates the `IExpr` produced by Perceus and drop-guided reuse. We follow the heap semantics of #cite(<frame_limited_reuse>, form: "prose"), shown in @fig:heap-semantics. A configuration $sans(upright(H)) med | med e$ pairs the heap with the current expression. A heap entry $x scripts(↦)^n v$ gives the value $v$ stored at $x$ and its reference count $n$. The arrow $scripts(arrow.r.long)_r$ relates a configuration to the one reached after a single evaluation step. For example, in the context $"let" space x = square.stroked space "in" space e$, the hole marks the right-hand side of the binding. The evaluation rule lets that expression take a step while the body $e$ waits.
+Our interpreter evaluates the `IExpr` produced by Perceus and drop-guided reuse. We follow the heap semantics of #cite(<frame_limited_reuse>, form: "prose"), shown in @fig:heap-semantics. A configuration $sans(upright(H)) med | med e$ pairs the heap with the current expression. A heap entry $x scripts(↦)^n v$ denotes the value $v$ stored at $x$ with the reference count $n$. The arrow $scripts(arrow.r.long)_r$ relates a configuration to the one reached after a single evaluation step. For example, in the context $"let" space x = square.stroked space "in" space e$, the hole marks the right-hand side of the binding. The evaluation rule lets that expression take a step while the body $e$ waits.
 
 #figure(
   kind: image,
@@ -328,7 +328,7 @@ Our interpreter evaluates the `IExpr` produced by Perceus and drop-guided reuse.
   caption: [Reference-counted heap semantics for $lambda^(1n)$, from Figure 5 of #cite(<frame_limited_reuse>, form: "prose").],
 ) <fig:heap-semantics>
 
-Evaluating a lambda or constructor allocates a fresh heap entry with a reference count of one. A `dup` increments the count. When we drop a reference, the current count determines which heap rule applies. If the count is greater than one, $(italic("drop")_r)$ decrements it and the value stays in the heap. If we drop the last reference, $(italic("dlam")_r)$ or $(italic("dcon")_r)$ removes the entry and introduces a `drop` for each captured reference or constructor field, respectively. Each of these drops in turn checks the count of the object it reaches.
+Evaluating a lambda or constructor, $(italic("lam")_r)$ and $(italic("con")_r)$, allocates a fresh heap entry with a reference count of one. A `dup` is evaluated with $(italic("dup")_r)$ and increments the count. When we drop a reference, the current reference count determines which heap rule applies. If the count is greater than one, $(italic("drop")_r)$ decrements it and the value stays in the heap. If we are dropping the last reference, $(italic("dlam")_r)$ or $(italic("dcon")_r)$ removes the entry and introduces a `drop` for each captured reference or constructor field, respectively. Each of these drops in turn checks the count of the object it reaches.
 
 The `Cons` branch of the `map` example in @fig:map-reuse illustrates how these rules work with the instructions inserted by Perceus. Matching gives `x` and `xx` names for the head and tail of `xs`. Perceus inserts `dup xx; dup x` so the branch owns a reference to each child before `dropru xs`. If `xs` is uniquely owned, releasing its two field references leaves both children alive for `f x` and `map xx f`.
 
