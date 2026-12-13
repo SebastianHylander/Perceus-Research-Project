@@ -347,6 +347,9 @@ The call `(dup f; f) x` from the code, is an example of function application and
 
 == Implementation
 
+Our interpreter was made to follow the heap semantics of @frame_limited_reuse shown in @fig:heap-semantics as closely as possible. Later in the paper (chapter 5.4) they specify how the reuse of constructors could be handled in the heap. However there are no rules or implmentations given for concretely how this should be implemented. As a result the current interpreter does not obtain the memory optimization that reuse could have provided. 
+Our interpreter models the heap with an immutable F\# `Map`, on successful reuse it creates a new `HeapEntry` for the result and stores it under the original integer key in an updated map. The old and new constructor values are separate F\# objects whose storage is managed by the .NET runtime. Because we do not utilize direct memory access, reusing a location therefore still requires the allocation cost of a fresh constructor. This is a limitation of our implementation, and we discuss this further in @sec:discussion2.
+
 We represent a heap location (`Loc`) as a type synonym for an integer. The environment maps each normalized variable identifier (`IId`) to a location, and the heap maps each location to a `HeapEntry`. A `HeapEntry` holds an integer reference count (`rc`) a value (`VClosure` or `VCon`), an optional `ReuseTarget` and a boolean for tracking top level expressions to ensure these entries are not dropped. `ReuseTarget` is set only for reuse tokens which are stored on the heap and created by `dropru` pointing to the original constructor that was dropped.
 
 A `State` record carries the current heap (`heap`) and the next fresh location (`nextLoc`) between evaluation steps. We start with an empty heap and `nextLoc` set to zero. When a rule requires a fresh location, we store the new entry at `nextLoc` and increment the counter by one.

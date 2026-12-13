@@ -1,5 +1,5 @@
 = Discussion
-== Evaluation and Limitations
+== Evaluation and Limitations <sec:discussion1>
 Our work goes through the process of building a simple language based around the work of Lorenzen & Leijen, following their algorithm with only minor changes and interpretations. The simplicity of the source language does of course make it inconvinient to use.  
 
 Even though we followed the process and steps by Lorenzen & Leijen closely we did make a few deviations from their paper, either due to somewhat ambigous or descriptions, or because we thought of potential improvements.
@@ -8,9 +8,7 @@ First we decided to store free variables of a let-bindings $e_2$ in the let-bind
 
 A big limitation to our implementation is the way we get the heap size of variables when making reuse analysis, as it is currently only through $"match"$ we log the size of a variable. Lorenzen & Leijen also mentioned this as a limitation in their implementation and noted that more methods of determining these heap sizes could be added to increase the chance of reuse. Also the representation of heap-size is currently the number of items in a data-constructor, which could potentially benefit from a more detailed representation.
 
-Our drop-guided reuse pass inserts reuse instructions, and our interpreter lets us observe when a result occupies an input constructor's location in the modeled heap. We could implement in-place reuse within the interpreter by representing constructors as mutable cells internally. When `dropru` finds a uniquely owned constructor, its token could retain the cell after releasing its references to the old fields. A new constructor with the same number of fields could then overwrite the tag and field slots of that cell. This would let us compare allocations with reuse enabled and disabled.
-
-== Future work
+== Future work <sec:discussion2>
 In the future, we would like to expand this algorithm to work for a more complex language. We are also interested in potentially making a language that compiles to a low level language after Perceus and reuse analysis is done instead of using an interpreter.
 
 It would also be beneficial to look into more methods to determine heap-size of variables potentially by using a type checker. To allow the algorithm to recognize more reuse opportunities in programs. Other representations of heap-size could also allow more versatile reuse as the way heapsize in represented now is number of items in a data-constructer rather than e.g. the actual heapsize in number of bytes.
