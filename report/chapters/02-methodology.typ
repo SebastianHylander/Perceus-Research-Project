@@ -344,16 +344,20 @@ The call `(dup f; f) x` from the code, is an example of function application and
 
 == Implementation
 
-We represent a heap location (`Loc`) as an integer. The environment maps each normalized variable identifier (`IId`) to a location, and the heap maps each location to a `HeapEntry` holding an integer reference count (`rc`) and a value (`VClosure` or `VCon`).
+We represent a heap location (`Loc`) as a type synonym for an integer. The environment maps each normalized variable identifier (`IId`) to a location, and the heap maps each location to a `HeapEntry`. A `HeapEntry` holds an integer reference count (`rc`) a value (`VClosure` or `VCon`), an optional `ReuseTarget` and a boolean for tracking top level expressions to ensure these entries are not dropped. `ReuseTarget` is set only for reuse tokens which are stored on the heap and created by `dropru` pointing to the original constructor that was dropped.
+
 A `State` record carries the current heap (`heap`) and the next fresh location (`nextLoc`) between evaluation steps. We start with an empty heap and `nextLoc` set to zero. When a rule requires a fresh location, we store the new entry at `nextLoc` and increment the counter by one.
 
-We implement the substitutions in @fig:heap-semantics by extending the environment. For example, when `xs` matches `Cons(x, xx)`, we bind `x` and `xx` to the two field locations stored in the constructor. The fields stay at those locations.
+We implement the substitutions in @fig:heap-semantics by extending the environment. For example, when `xs` matches `Cons(x, xx)` of the same length, we bind `x` and `xx` to the two fields of `xs`.
 
 Where the heap rules introduce `dup` and `drop` steps, our interpreter performs them directly on heap locations. The `IApp` case calls `dupLoc` on each location in the closure's environment before calling `dropLoc` on the closure. The same `dropLoc` function handles the recursive drops when an entry loses its last reference.
 
-The three reuse rules at the bottom of @fig:heap-semantics describe what happens when we evaluate `r <- dropru xs`. Our function `dropReuseLoc` drops one reference to `xs` and returns the location of a token, which we bind to `r`. If `xs` is shared, its other references still need the original value, so the token contains the unit value `()`. Dropping a uniquely owned closure also produces a unit token and drops the captured references. For a uniquely owned constructor, we create a token with one fresh unit placeholder per field and drop the references to the original children. The token has its own heap location, and its `reuseTarget` records the location of the original constructor.
+The three reuse rules at the bottom of @fig:heap-semantics describe what happens when we evaluate `r <- dropru xs`. Our function `dropReuseLoc` drops one reference to `xs` and returns the location of a token, which we bind to `r`. 
+If `xs` is shared it cannot be reused and its other references still need the original value, so the token contains the unit value `()` with no `ReuseTarget`.
+Dropping a uniquely owned closure also produces a unit token and drops the captured references. For a uniquely owned constructor, we create a token with one fresh unit placeholder per field and drop the references to the original children.
 
-The `ICon` case looks up the field locations and passes the indicated token to `allocWithReuse` when the constructor has a reuse annotation.
+The main part of our interpreter is the `_evalc` function which evaluates an `IExpr` in a given environment and state, returning the location of the resulting heap entry and the updated state. 
+When evaluating an `ICon` we look up its field locations and pass the indicated reuse token to `allocWithReuse` when the constructor has a reuse annotation.
 
 #figure(
   kind: image,
@@ -363,13 +367,17 @@ The `ICon` case looks up the field locations and passes the indicated token to `
     | ICon (c, xs, ru) ->
         let fields = xs |> List.map (fun x -> env[x])
         match ru with
-        | None -> alloc (VCon (c, fields)) state
-        | Some r -> allocWithReuse env[r] c fields state
+        | None -> alloc (VCon (c, fields)) state |> cont
+        | Some r -> allocWithReuse env[r] c fields state |> cont
     ```
   ]
 ) <fig:interpreter-implementation>
 
-In @fig:interpreter-implementation, `allocWithReuse` consumes the token. If it has a reuse target, a reference count of one, and the same number of fields as the new constructor, we store the result at the target. Otherwise we allocate a fresh location. Our interpreter models the heap with an immutable F\# `Map`. On successful reuse, it creates a new `HeapEntry` for the result and stores it under the original integer key in an updated map. The old and new constructor values are separate F\# objects whose storage is managed by the .NET runtime. Reusing a location therefore still requires the allocation cost that updating the original constructor in place would avoid.
+In @fig:interpreter-implementation, `allocWithReuse` consumes the token. If it has a reuse target, a reference count of one, and the same number of fields as the new constructor, we store the result at the target. Otherwise we allocate a fresh location. 
+
+/*
+Because our interpreter models the heap with an immutable F\# `Map`, on successful reuse it creates a new `HeapEntry` for the result and stores it under the original integer key in an updated map. The old and new constructor values are separate F\# objects whose storage is managed by the .NET runtime. Because we do not utilize direct memory access, reusing a location therefore still requires the allocation cost that updating the original constructor in place would avoid.
+*/
 
 /*
 == Materials
