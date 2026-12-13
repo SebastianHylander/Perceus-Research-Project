@@ -11,6 +11,8 @@ A big limitation to our implementation is the way we get the heap size of variab
 == Future work <sec:discussion2>
 In the future, we would like to expand this algorithm to work for a more complex language. We are also interested in potentially making a language that compiles to a low level language after Perceus and reuse analysis is done instead of using an interpreter.
 
+An improvement to the project would be using direct memory access instead of an immutable F\# map as our heap implementation. This would allow us to actually reuse constructors rather than allocating a fresh unit constructor. Lorenzen & Leijen mention in section 5.4 that this could be added as an extension to the heap semantics of their paper, but they did not include to it to simplify the formalization. This would make reuse tokens use the pointers to memory, and cons would directly override it.
+
 It would also be beneficial to look into more methods to determine heap-size of variables potentially by using a type checker. To allow the algorithm to recognize more reuse opportunities in programs. Other representations of heap-size could also allow more versatile reuse as the way heapsize in represented now is number of items in a data-constructer rather than e.g. the actual heapsize in number of bytes.
 
 == AI disclosure
