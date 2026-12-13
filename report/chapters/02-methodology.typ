@@ -188,8 +188,7 @@ topfun map =
   ; map
   ``` ]
 )<fig:example_perceus>
-The first dup added is `dup map`. This occurs because map is recursive. Then $"SLAM"$ for `fun xs ->` sees that map is not in the owned set and is free in the following lambda, therefore a dup is added.
-Next 2 dups and a drop opertaion is added at the start of the first match case. This is the $"SMATCH"$ rule that always dups elements of the matching case, then because `xs` is not used in the case it is dropped. 
+The first change is that 2 dups and a drop operation is added at the start of the first match case. This is the $"SMATCH"$ rule that always dups elements of the matching case, then because `xs` is not used in the case it is dropped. 
 On the same line a dup of `f` is also added. This is added because `f` is both applied to x, and passed in the recursive call.
 The Nil case simply drops `f`, `xs` and `map` following $"SMATCH"$, because none of them are used. 
 Apart from the dup and drop of the `map` function, our result matches the output that Lorenzen & Leijinn (p. 4) got after running Perceus. 
@@ -332,9 +331,9 @@ Evaluating a lambda or constructor, $(italic("lam")_r)$ and $(italic("con")_r)$,
 
 Similarly, evaluating a `dropru` the reference count determines which rule applies. If the count is greater than one, $(italic("drop")_(r u))$ decrements it and produces a token with the unit value `()`. Dropping the last reference to a `Lam`, $(italic("dlam")_(r u))$ removes the entry and produces a token with the unit value `()` and a `drop` for each captured reference. Dropping the last reference to a `Con`, $(italic("dcon")_(r u))$ removes the entry and produces a token with one unit placeholder per field, a `drop` for each child, and a reference to the original constructor which we save as the reuse token.
 
-The `Cons` branch of the `map` example in @fig:map-reuse illustrates how these rules work with the instructions inserted by Perceus. Matching gives `x` and `xx` names for the head and tail of `xs`. Perceus inserts `dup xx; dup x` so the branch owns a reference to each child before `dropru xs`. If `xs` is uniquely owned, releasing its two field references leaves both children alive for `f x` and `map xx f`.
+The `Cons` branch of the `map` example in @fig:map-reuse illustrates how these rules work with the instructions inserted by Perceus. Matching is evaluated with $(italic("match")_r)$ and gives the names `x` and `xx` to the head and tail of `xs`. Perceus inserts `dup xx; dup x` so the branch owns a reference to each child before `dropru xs`. If `xs` is uniquely owned `dropru xs` is evaluated with $(italic("dcon")_(r u) )$ rule that assigns the reuse token to `xs`, and drops its two field references. But since  `xx` and `x` was dupped, both children still alive for `f x` and `map xx f`.
 
-The call `(dup f; f) x` from the example, shows why function application performs reference-counting operations at runtime too. Perceus inserts `dup f` because `map` needs `f` again for the recursive call. When the interpreter applies `f`, the application rule $(italic("app")_r)$ looks up the closure that `f` refers to. It duplicates each reference captured by that closure, then drops the reference to `f` consumed by this call. The function body thus owns its captured references even if the call releases the last reference to the closure.
+The call `(dup f; f) x` from the code, is an example of function application and shows reference-counting operations are performed at runtime too. Perceus inserted `dup f` because `map` later needed `f` again for the recursive call. When the interpreter applies `f`, the application rule $(italic("app")_r)$ looks up the closure that `f` refers to. It duplicates each reference captured by that closure, then drops the reference to `f` that is consumed by this call. The function body thus owns its captured references, even when called multiple times and even if the call releases the last reference to the closure.
 
 == Implementation
 
