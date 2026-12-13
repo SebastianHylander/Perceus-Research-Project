@@ -84,7 +84,11 @@ let rec get_toplevel_functions (expr : TopExpr) =
 
 let rec _top_normalize (expr : TopExpr) : ITopExpr statemonad =
     match expr with    
-    | Fun(id, e, t) -> get_id id >>= fun id -> _normalize e >>= fun ne -> _top_normalize t >>= fun nt -> ret (IFun (id, ne, nt))
+    | Fun(id, e, t) -> get_id id >>= fun id -> 
+        match e with
+        | Lam(_) ->
+            _normalize e >>= fun ne -> _top_normalize t >>= fun nt -> ret (IFun (id, ne, nt))
+        | _ -> failwith "Topfun is not a lambda expression"
     | Cont e -> _normalize e >>= fun n -> ret (ICont n)
 
 let normalize (expr : TopExpr) = get_toplevel_functions expr >>>= _top_normalize expr
