@@ -16,8 +16,8 @@ In the future, we would like to expand this algorithm to work for a more complex
 It would also be beneficial to look into more methods to determine heap-size of variables potentially by using a type checker. To allow the algorithm to recognize more reuse opportunities in programs.
 
 == AI disclosure
-This paper is written without the use of AI. 
-Most of the codebase is written without the use of any AI as well, but specifically the interpreter and lexing, parsing, and pretty printing tools on the dev branch were written with the assistance of AI.
+Most of the codebase is written without the use of any AI, but the interpreter, as well as the lexing, parsing, and pretty printing tools on the dev branch, were written with the assistance of AI.
+The paper itself is written without the use of AI. 
 
 == Conclusion
 This project was about implementing a language based around the Reference-counting alogrithm Perceus,@perceus with the improvements, changes and the extension of drop-guided reuse introduces by Lorenzen & Leijen.@frame_limited_reuse We followed the tranformations from the input language $lambda^1$ through a normalization step to the output language $lambda^(1n)$, which then recieved $"dup"$ and $"drop"$ -operations by the perceus algorithm, and lastly got a reuse analysis using the drop-guided reuse algorithm introduced by Lorenzen & Leijen. This let us to derive some deterministic rules for both their Perceus derivation ruleset, which we made syntax directed as well as redefining the drop-gruided reuse rules to be deterministic and to represent the implementation more closely. While we followed their paper closely we did also make some changes and interpretations that did not correspond fully to the paper, to allow for more convinient implementations or more explicit results. Lastly we followed the papers definition of heap semantics to implement an interpreter for our implementation of $lambda^(1n)$. 
