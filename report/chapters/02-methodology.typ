@@ -301,6 +301,7 @@ Applying drop-guided reuse to the map example (@fig:example_perceus) we gives th
 #figure(
   kind: image,
   caption: [The map function after running drop-guided reuse.],
+  align(left)[
 ```ml
 topfun map = 
   fun xs ->
@@ -316,6 +317,8 @@ topfun map =
       | Nil -> drop f; ru2 <- dropru xs; Nil@ru2
 ; map
 ```
+  ]
+
 )<fig:map-reuse>
 
 Two reuse-tokens are created, and we print these as `ru1 <- dropru x` where dropru drops `x` and creates the reuse token `ru1`. 
