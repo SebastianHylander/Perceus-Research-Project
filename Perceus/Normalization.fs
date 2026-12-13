@@ -76,7 +76,15 @@ let rec _normalize (expr : Expr) : IExpr statemonad =
             get_fresh_id id >>= fun id -> _normalize e1 >>= fun n1 -> _normalize e2 >>= fun n2 -> ret (ILet (id, n1, n2, free_vars n2))
         )
 
-let rec normalize (expr : TopExpr) : ITopExpr statemonad =
+let rec get_toplevel_functions (expr : TopExpr) = 
+    match expr with
+    | Fun(id, _, t) -> get_fresh_id id >>>= get_toplevel_functions t
+    | Cont _ -> ret ()
+
+
+let rec _top_normalize (expr : TopExpr) : ITopExpr statemonad =
     match expr with    
-    | Fun(id, e, t) -> get_fresh_id id >>= fun id -> _normalize e >>= fun ne -> normalize t >>= fun nt -> ret (IFun (id, ne, nt))
+    | Fun(id, e, t) -> get_id id >>= fun id -> _normalize e >>= fun ne -> _top_normalize t >>= fun nt -> ret (IFun (id, ne, nt))
     | Cont e -> _normalize e >>= fun n -> ret (ICont n)
+
+let normalize (expr : TopExpr) = get_toplevel_functions expr >>>= _top_normalize expr

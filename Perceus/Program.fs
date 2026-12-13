@@ -62,6 +62,28 @@ let appMapExample =
             ))
     | _ -> failwith "map not of expected form"
 
+let make_even =
+    Fun("makeeven", 
+        Lam("i", Match(
+            Var "i", 
+            [("Succ", ["i'"]), 
+                Con("Succ", [App(Var "makeeven2", Var "i'")]);
+             ("Nil", []), 
+                Con("Nil", [])
+            ])), 
+        Fun("makeeven2", 
+            Lam("i", Match(
+                Var "i", 
+                [("Succ", ["i'"]), 
+                    Con("Succ", [App(Var "makeeven", Var "i'")]);
+                ("Nil", []), 
+                    Con("Succ", [Con("Nil", [])])
+                ]
+            )
+        ), Cont(App(Var "makeeven", Con("Succ", [Con("Succ", [Con("Succ", [Con("Nil", [])])])]))))
+    )
+
+
 let run (SM(f)) = 
     f (State.new_state ())
 
