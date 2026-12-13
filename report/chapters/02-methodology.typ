@@ -240,7 +240,14 @@ Furthermore Lorenzen & Leijen mentioned that their implementation depended on th
 
 == Clarification and discussion of reuse rules
 \
-*From $"drop"$ to $"dropru"$* - When the derivation encounters a $"drop"$ there are three different rules that will determine whether to rewrite to a $"dropru"$, $"RDROP"_1, "RDROP"_2$ and $"RDROP-REUSE"$. If for example we have expression `drop x; e`, if the size of the dropped variable $x$ is unknown and thus $x:n in.not S$, then $"RDROP"_1$ will not change the $"drop"$ and the example becomes `drop x; e'`. If on the other hand the size of $x$ is known ($x:n in S$)  a fresh reuse variable $r$ is made and added to the evaluation of the continuation. Then depending on whether $r$ is present in the returned $R'$, either $"RDROP"_2$ or $"RDROP-REUSE"$ will be used. If $r in R'$ then it means that the reuse variable was never consumed, $"RDROP"_2$ will therefore do the same as $"RDROP"_1$ and not change the $"drop"$. If on the other hand $"r" in.not R'$ it means that it was consumed and there is a reuse opportunity in which case $"RDROP-REUSE"$ will transform the $"drop"$ into a $"dropru"$ finally getting `r <- dropru x; e'`.
+*From $"drop"$ to $"dropru"$* - When the derivation encounters a $"drop"$ there are three different rules that will determine whether to rewrite to a $"dropru"$, $"RDROP"_1, "RDROP"_2$ and $"RDROP-REUSE"$. If for example we have expression `drop x; e`, if the size of the dropped variable $x$ is unknown and thus $x:n in.not S$, then $"RDROP"_1$ will not change the $"drop"$, as seen in the first example of @fig:dropru_examples, where the size of `x` is not known and no reuse happen even though it has the same size as the new cons. If on the other hand the size of $x$ is known, ($x:n in S$) a fresh reuse variable $r$ is made and added to the evaluation of the continuation. 
+Then depending on whether $r$ is present in the returned $R'$, either $"RDROP"_2$ or $"RDROP-REUSE"$ will be used. If $r in R'$ then it means that the reuse variable was never consumed, $"RDROP"_2$ will therefore not change the $"drop"$, as seen in the second example where the size of `x` and the new cons do not match. but if $"r" in.not R'$ it means that it was consumed and there is a reuse opportunity in which case $"RDROP-REUSE"$ will transform the $"drop"$ into a $"dropru"$ finally getting `r <- dropru x; e'`. This can be seen in the last example where `x` has a known size equal to the size of the new cons, meaning that a reuse token `ru1` is made by `dropru`, and assigned to the new cons.
+
+#figure(
+  kind: image,
+  caption: [Examples of drop to dropru decision],
+  include "../figures/drop-to-dropru-examples.typ"
+)<fig:dropru_examples>
 
 *$"RMATCH"$* - A very important rule that recieved quite a rework in our new ruleset is $"RMATCH"$. In the original paper any branch $e_i$ must be derived successfully with $R$. In their ruleset this happens because for every branch the unused reuse variables will simply be dropped eventually using their $"RDROPR"$ rule. Our rule does the same, but $"RMATCH"$ will explicitly insert the drops for all the unused reuse variables of a given branch. 
 

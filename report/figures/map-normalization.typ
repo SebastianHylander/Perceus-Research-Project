@@ -6,7 +6,7 @@
   row-gutter: 4pt,
   align: left + top,
   [*Fresh identifiers*], [*Original names*], [*Shortened notation*],
-  ```fs
+  ```ml
   topfun var0 =
     fun var1 -> fun var2 ->
       let var13 = var1 in
@@ -18,7 +18,7 @@
           var5 var6
         in ...
   ```,
-  ```fs
+  ```ml
   topfun map =
     fun xs -> fun f ->
       let var13 = xs in
@@ -30,7 +30,7 @@
           var5 var6
         in ...
   ```,
-  ```fs
+  ```ml
   topfun map =
     fun xs -> fun f ->
       match xs with
