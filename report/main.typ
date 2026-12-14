@@ -36,7 +36,7 @@
     #align(center + horizon)[#text(size: 8pt, fill: luma(130))[Institute logo]]
   ],*/
 
-  acknowledgments: [
+/*   acknowledgments: [
     Use this section to thank the people and institutions that supported your
     work: your supervisor and tutor, your research group or department, funding
     bodies, and anyone who helped along the way. Keep it warm but concise — a few
@@ -44,7 +44,7 @@
 
     A second paragraph can acknowledge family and friends. This block is optional:
     set `acknowledgments: none` in `main.typ` to omit it entirely.
-  ],
+  ], */
 
   abstract: [
     The abstract is a self-contained summary of the whole thesis, usually between
@@ -58,7 +58,7 @@
     expressed concretely, and one sentence on their significance. Avoid citations,
     undefined abbreviations, and figures here; the abstract must stand on its own.
   ],
-  keywords: [perceus, reuse-analysis, functional-programming],
+  //keywords: [perceus, reuse-analysis, functional-programming],
 
 
   // ---- toggles (all default to on) ----
