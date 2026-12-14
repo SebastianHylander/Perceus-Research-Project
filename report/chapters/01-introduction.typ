@@ -1,12 +1,12 @@
 = Introduction & background
 
 
-The paradigm of Functional Programming is widely used due to its concise expressions that can lead to very safe and reliable code, while also providing methods for strong reasoning about the programs made. Over the years many have worked on improving these languages in many ways by introducing better compilers, type inference and memory models, to further optimise these languages while not compromising the guarantees these models and languages can give. 
+The paradigm of Functional Programming is widely used due to its concise expressions that can lead to very safe and reliable code, while also providing methods for strong reasoning about the programs made. Over the years many have worked on improving these languages in many ways by introducing better compilers, type inference and memory models, to further optimise these languages, while not compromising the guarantees these models and languages can give. 
 Traditionally functional language implementations commonly rely on tracing garbage collectors to reclaim unused memory. An alternative is precise reference counting, where objects can be reclaimed as soon as they are no longer referenced. 
 
-Reinking, Xie, de Moura, and Leijen introduced the precise reference counting algorithm Perceus, allowing for garbage-free programs, where objects are freed the moment they can no longer be referenced. @perceus 
-Later in their paper "Reference Counting with Frame Limited Reuse" Lorenzen & Leijen extended Perceus with reuse-analysis.@frame_limited_reuse 
-By pairing the dropped object with a new one of similar size, the memory can immediately be reused for allocation. In their paper they mention that the current algorithms for reuse-analysis are missing the garbage-free property that Perceus has. But their new algorithm, while not being garbage-free, introduced and formalized the property of frame-limited analysis, meaning that each function-call will only use a constant overhead of memory for reuse analysis. 
+Reinking, Xie, de Moura, and Leijen introduced the precise reference counting algorithm Perceus, allowing for garbage-free programs, where objects are freed the moment they can no longer be referenced @perceus. 
+Later, in the paper "Reference Counting with Frame Limited Reuse" Lorenzen & Leijen extended Perceus with reuse-analysis @frame_limited_reuse.  
+By pairing a dropped object with a new one of similar size, the memory can immediately be reused for allocation. In their paper they mention that the current algorithms for reuse-analysis are missing the garbage-free property that Perceus has. But their new algorithm, while not being garbage-free, introduced and formalized the property of frame-limited analysis, meaning that each function-call will only use a constant overhead of memory for reuse analysis. 
 They used this to define their approach to reuse analysis, drop-guided reuse.
 
 
