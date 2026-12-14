@@ -16,7 +16,7 @@
   // ---- metadata ----
   title: "Reference Counting w. Drop-Guided Reuse in a Modest Functional Language",
   // subtitle: "An optional subtitle",
-  author: "David Alexander Feldner, Niklas Zeeberg Hessner Christensen & Sebastian Cloos Hylander",
+  author: "David Alexander Feldner, Niklas Zeeberg Hessner Christensen & Sebastian Cloos Hylander\n\ndafe@itu.dk, nizc@itu.dk, sehy@itu.dk",
   degree: "MSc in Computer Science",
   university: "The IT-University of Copenhagen",
   supervisor: "Patrick Bahr",
