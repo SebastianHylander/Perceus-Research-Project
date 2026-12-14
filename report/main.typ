@@ -47,6 +47,9 @@
   ], */
 
   abstract: [
+    The precise reference counting algorithm Perceus can be used to produce garbage-free reference counted programs. Perceus has later been reformalised and extended with reuse analysis with a drop-guided reuse algorithm. Extending Perceus with drop-guided reuse results in the program no longer being garbage-free but instead has been formalized as frame-limited, meaning that each function-call in the program only results in a constant overhead of memory. In this paper we record the process of implementing a minimal functional programming language based on the linear resource calculus introduced together with Perceus. We adapt the logical derivation rules for Perceus into a syntax directed form. The syntax directed rules are used to apply Perceus to our language. Afterwards, we adapt a drop-guided reuse algorithm by rewriting it as a set of deterministic declarative rules and implement the analysis as a separate pass over our program. Finally we implement an interpreter for our language based on the heap semantics defined together with drop-guided reuse. The result of our implementation is a program in an intermediate language with added dup, drop and reuse operations that can run in our reference-counting interpreter.
+  ],
+  /*[
     The abstract is a self-contained summary of the whole thesis, usually between
     200 and 350 words. State the problem and its context, what you did, the main
     results, and why they matter, in a single unbroken passage that a reader can
@@ -57,7 +60,7 @@
     the detail of the Methodology chapter. Close with your principal findings,
     expressed concretely, and one sentence on their significance. Avoid citations,
     undefined abbreviations, and figures here; the abstract must stand on its own.
-  ],
+  ],*/
   //keywords: [perceus, reuse-analysis, functional-programming],
 
 
