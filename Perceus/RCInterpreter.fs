@@ -14,7 +14,6 @@ type Value =
 type HeapEntry = {
     rc: int
     value: Value
-    // A fresh dconru token reserves the old constructor's location for C_r.
     reuseTarget: Loc option
     isTopLevelFunction: bool
 }

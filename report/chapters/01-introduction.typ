@@ -6,7 +6,7 @@ Traditionally functional language implementations commonly rely on tracing garba
 
 Reinking, Xie, de Moura, and Leijen introduced the precise reference counting algorithm Perceus, allowing for garbage-free programs, where objects are freed the moment they can no longer be referenced @perceus. 
 Later, in the paper "Reference Counting with Frame Limited Reuse" Lorenzen & Leijen extended Perceus with reuse-analysis @frame_limited_reuse.  
-By pairing a dropped object with a new one of similar size, the memory can immediately be reused for allocation. In their paper they mention that the current algorithms for reuse-analysis are missing the garbage-free property that Perceus has. But their new algorithm, while not being garbage-free, introduced and formalized the property of frame-limited analysis, meaning that each function-call will only use a constant overhead of memory for reuse analysis. 
+By pairing a dropped object with a new one of similar size, the memory can immediately be reused for allocation. In their paper they mention that the current algorithms for reuse-analysis are missing the garbage-free property that Perceus has. To counter this they introduced and formalized the property of frame-limited analysis, meaning that each function-call will only use a constant overhead of memory for reuse analysis. 
 They used this to define their approach to reuse analysis, drop-guided reuse.
 
 
@@ -15,11 +15,11 @@ This paper follows our process of developing a minimal functional programming la
 Lorenzen & Leijen. 
 
 #quote(block: true)[
-     The goal is to implement (1) the algorithm that translates the minimal functional programming language into an intermediate language that has reference counting with frame-limited reuse, and (2) a backend in the form of an interpreter or a code generator for the intermediate language
+     The goal is to implement (1) the algorithm that translates the minimal functional programming language into an intermediate language that has reference counting with frame-limited reuse, and (2) a backend in the form of an interpreter or a code generator for the intermediate language.
 ]
 
 == Report structure
-This report first follows the steps needed to go from an expression without any reference counting, to an expression with precise reference counting and drop-guided reuse instructions. This includes Normalization, Running Perceus and adding reuse opportunities. For each step we describe the formal definitions, our implementation and how the input changes. We then describe the interpreter and the result of running a program. Lastly we discuss the decisions taken, limitation and future work. 
+This report first follows the steps needed to go from an expression without any reference counting, to an expression with precise reference counting and drop-guided reuse instructions. This includes normalization, running Perceus and adding reuse opportunities. For each step we describe the formal definitions, our implementation and how the input changes. We then describe the interpreter and the result of running a program. Lastly we discuss the decisions taken, limitations and future work. 
 
 
 /*
