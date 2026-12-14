@@ -3,6 +3,8 @@
 // that has figures — chapters are `#include`d and do not inherit main.typ's
 // imports.
 //= Methodology
+#show math.tack: math.scripts
+
 
 = Language
 We base the syntax of our source language on $lambda^1$, the linear resource calculus that #cite(<perceus>, form: "prose") introduced to describe Perceus. A program is a single expression. @fig:source-language denotes the grammar for expressions $e$, values $v$, and patterns $p$. An overline denotes a sequence. For example, $C thin overline(v)$ is a constructor with a sequence of field values, and $C thin overline(x)$ is a pattern that names those fields.
@@ -148,7 +150,7 @@ Lorenzen & Leijen only published logical derivation rules for $lambda^(1n)$ that
   rect[#include "../figures/perceus-rules.typ"],
   caption: [Syntax-directed rules for $lambda^(1n)$]
 )<fig:syntax-directed-perceus>
-This syntax directed set of rules uphold the four invariants for every judgement:
+This syntax directed set of rules uphold the four invariants for every judgement $Delta | Gamma tack _s e ~> e'$:
 + $Delta inter Gamma$
 + $"fv"(e) subset.eq Delta union Gamma$
 + $Gamma subset.eq "fv"(e)$
