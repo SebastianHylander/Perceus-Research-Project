@@ -270,7 +270,7 @@ As seen in @fig:rmatch-change the returned $R'$ consists of the intersection of 
 Another approach that would seem viable would be to let $R'$ be the union of all returned $R'_i$, as in the reuse variables at least one branch did not use. The problem with this approach is that now $R'$ contains reuse variables that might have been used in some branches, and we cannot simply drop these.
 
 Taking the intersection returns the reuse variables that definitely was not consumed. 
-Lastly the difference between unused reuse-tokens on the current branch $R'_i$ and reuse-tokens not used by any branch $R'$ must be the reuse-tokens specifically not used by the current branch, and for these we add drops, ensuring reuse tokens are consumed. 
+Lastly the difference between unused reuse tokens on the current branch $R'_i$ and reuse tokens not used by any branch $R'$ must be the reuse tokens specifically not used by the current branch, and for these we add drops, ensuring reuse tokens are consumed. 
 
 
 
@@ -331,9 +331,9 @@ topfun map =
 
 )<fig:map-reuse>
 
-Two reuse-tokens are created, and we print these as `ru1 <- dropru x` where dropru drops `x` and creates the reuse token `ru1`. 
+Two reuse tokens are created, and we print these as `ru1 <- dropru x` where dropru drops `x` and creates the reuse token `ru1`. 
 The first reuse can happen in the `Cons` branch. The algorithm determines the size of `xs` to be 2 by matching on a `Cons` with two values. Later a new `Cons` of size 2 is created, so `xs` may be reused. 
-The reuse-token `ru1` is therefore created and used when making the new `Cons`, instead of allocating new memory. 
+The reuse token `ru1` is therefore created and used when making the new `Cons`, instead of allocating new memory. 
 The second reuse happens when `xs` matches a `Nil`. Because the branch returns a `Nil`, `xs` can also be reused in this case. 
 Map can now avoid make new memory cells, and simply reuse the existing ones while mapping over the list.
 
