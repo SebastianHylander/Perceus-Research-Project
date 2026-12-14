@@ -14,7 +14,7 @@
 
 #show: thesis.with(
   // ---- metadata ----
-  title: "Reference Counting w. Drop Guided Reuse in Modest Functional Language",
+  title: "Reference Counting w. Drop-Guided Reuse in Modest Functional Language",
   // subtitle: "An optional subtitle",
   author: "David Alexander Feldner, Niklas Zeeberg Hessner Christensen & Sebastian Cloos Hylander",
   degree: "MSc in Computer Science",
