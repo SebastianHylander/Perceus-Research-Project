@@ -89,7 +89,7 @@ After normalization, function arguments, constructor fields, and the input to a 
 )<fig:normalization>
 
 == Implementation
-We implement the translation from $e$ to $floor.l e floor.r$ following the normalization rules from @fig:normalization. Each binding receives a fresh integer identifier so that later analyses can distinguish bindings with the same source name. The reference-counting and reuse passes later introduce `dup`, `drop`, and `dropru` which are marked with grey as they are not exposed to users of the language.
+We implement the translation from $e$ to $floor.l e floor.r$ following the normalization rules from @fig:normalization. Each binding receives a fresh integer identifier so that later analyses can distinguish bindings with the same source name. The reference-counting and reuse passes later introduce $"dup"$, $"drop"$, and $"dropru"$ which are marked with grey as they are not exposed to users of the language, as seen in @fig:normalized-syntax.
 
 #figure(
   kind: image,
@@ -97,11 +97,11 @@ We implement the translation from $e$ to $floor.l e floor.r$ following the norma
   caption: [The normalized linear resource calculus $lambda^(1n)$, from Figure 4 of #cite(<frame_limited_reuse>, form: "prose").],
 ) <fig:normalized-syntax>
 
-The last line of @fig:normalized-syntax defines the lambda annotation with $overline(z) = upright("fv")(e)$, where $"fv"(e)$ are the free variables of $e$ (excl. top-level functions). This is later used by Perceus to insert $"dup"$s and $"drop"$s of variables.
+The last line of @fig:normalized-syntax defines the lambda annotation with $overline(z) = upright("fv")(e)$, where $"fv"(e)$ are the free variables of $e$ (excl. top-level functions). This is later used by Perceus to insert dups and drops of variables.
 
 In our implementation a let-binding, $"let" x = e_1 "in" e_2$, also records the free variables of $e_2$ in the normalization. Similarly to lambda-expression this is used later by Perceus.
 
-When normalized, a source expression of type `Expr` is returned as an `IExpr`, `IExpr` is our representation of the normalized syntax from @fig:normalized-syntax.
+When normalized, a source expression of type `Expr` is returned as an `IExpr`. `IExpr` is our representation of the normalized syntax from @fig:normalized-syntax.
 
 In our definition of `IExpr`, the final field of `ILam` stores the free variables of the function body, and the final field of `ILet` stores the free variables of `e2`. Now `IId` is a type synonym for `int` while `IC` remains a type synonym for `string`.
 
