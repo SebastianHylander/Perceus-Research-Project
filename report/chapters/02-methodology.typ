@@ -56,7 +56,7 @@ As a result of not reference counting top-level functions, a variable referencin
 
 == Example
 We will write examples in an F\# inspired syntax, but all examples can be parsed into an Expr type given above. A simple identity function :
-```fs let id = fun x -> x in id end``` will be parsed as the Expr ```fs Let ("id", Lam ("x", Var "x"), Var "id")```. Similarly to Lorenzen & Leijinn(p.3), we will use a map function to show an example of drop-guided reuse.
+```fs let id = fun x -> x in id end``` will be parsed as the Expr ```fs Let ("id", Lam ("x", Var "x"), Var "id")```. Similarly to Lorenzen & Leijen(p.3), we will use a map function to show an example of drop-guided reuse.
 
 #figure(
   kind: image,
@@ -142,7 +142,7 @@ The Percus paper introduced the linear resource calculus $lambda^1$ to formalize
 
 With the extra normalization step, Lorenzen & Leijen were able to simplify the Perceus algorithm and defined the $lambda^(1n)$ language. Specifically, they only split the owned environment $Gamma$ in the $"LET"$ rule, and not in the $"APP"$ and $"CON"$ rules, which made the language much simpler.
 
-Lorenzen and Leijen only published logical derivation rules for $lambda^(1n)$ that where ambiguous in the derivation instead of the syntax-directed set of rules from the first paper. We decided to rewrite the rules for $lambda^(1n)$ as a syntax-directed set of rules inspired by the ones by Reinking et al.
+Lorenzen & Leijen only published logical derivation rules for $lambda^(1n)$ that where ambiguous in the derivation instead of the syntax-directed set of rules from the first paper. We decided to rewrite the rules for $lambda^(1n)$ as a syntax-directed set of rules inspired by the ones by Reinking et al.
 
 #figure(
   rect[#include "../figures/perceus-rules.typ"],
@@ -201,7 +201,7 @@ topfun map =
 The first change is that 2 dups and a drop operation is added at the start of the first match case. This is the $"SMATCH"$ rule that always dups elements of the matching case, then because `xs` is not used in the case it is dropped. 
 On the same line a dup of `f` is also added. This is added because `f` is both applied to x, and passed in the recursive call.
 The Nil case simply drops `f`, `xs` and `map` following $"SMATCH"$, because none of them are used. 
-Apart from the dup and drop of the `map` function, our result matches the output that Lorenzen & Leijinn (p. 4) got after running Perceus. 
+Apart from the dup and drop of the `map` function, our result matches the output that Lorenzen & Leijen (p. 4) got after running Perceus. 
 
 
 
@@ -212,7 +212,7 @@ With the dup and drop operations added by the Perceus algorithm, as described in
 Lorenzen & Leijen made a set of rules (@fig:ll-reuse) to describe the language. This algorithm makes use of two sets $S, R$. $S$ maps variables to their heap size, if it is known, while $R$ maps reuse tokens to their available heap size.
 #figure(
   rect[#include "../figures/l-l-reuse-rules.typ"],
-  caption: [Lorenzen & Leijens rules for drop-guided reuse, as seen in fig. 7 of @frame_limited_reuse]
+  caption: [Lorenzen & Leijen's rules for drop-guided reuse, as seen in fig. 7 of @frame_limited_reuse]
 )<fig:ll-reuse>
 
 This algorithm heavily relies on the rule $"rdropr"$ which essentially drops a reuse variable if the expression can be evaluated without the reuse variable present. This is ambiguous as the placements of these drops can be anywhere in the evaluation as long as all reuse variables are dropped before a leaf. 
@@ -246,7 +246,7 @@ The new representation of reuse variables allows us to explicitly make the check
 
 To make sure that these rules are still frame limited we maintain the invariance that for all judgements $S \u{22A9} e | R ~> e' | R'$ we have $R' subset.eq R$. This ensures that a reuse variable can never be propagated further back than its origin. This is especially important in $"RMATCH"$ as it allows us to drop all the unused reuse variables immediatly when entering a given branch, as well as $"RLET"$ as it allows us to pass $R'$ directly into the next evaluation of $e_2$ since $R'$ only consists of reuse variables that was already part of $R$ and have not been used by $e_1$. 
 
-Furthermore Lorenzen & Leijen mentioned that their implementation depended on the runtime evaluation to recognize $"drop r; C" overline("x")$ as a reuse opportunity. We have decided to assign a reuse token to a constructor if there exists a reuse variable mapping to a fitting heap size, as seen in $"RCON-REUSE"$. This is to seperate dropped reuse tokens from consumed reuse tokens. In Lorenzen & Leijens implementation the runtime evaluation pattern-matches to find a potential reuse opportunity and only then verify that the heapsize fits for the new variable. In our implementation we only drop reuse tokens that are not used, and assign reuse tokens explicitly to a data constructor if they are going to be used to avoid this check on runtime.
+Furthermore Lorenzen & Leijen mentioned that their implementation depended on the runtime evaluation to recognize $"drop r; C" overline("x")$ as a reuse opportunity. We have decided to assign a reuse token to a constructor if there exists a reuse variable mapping to a fitting heap size, as seen in $"RCON-REUSE"$. This is to seperate dropped reuse tokens from consumed reuse tokens. In Lorenzen & Leijen's implementation the runtime evaluation pattern-matches to find a potential reuse opportunity and only then verify that the heapsize fits for the new variable. In our implementation we only drop reuse tokens that are not used, and assign reuse tokens explicitly to a data constructor if they are going to be used to avoid this check on runtime.
 
 == Clarification and discussion of reuse rules
 \
