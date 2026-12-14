@@ -49,7 +49,10 @@ Since $lambda^1$ does not allow recursion, which is an essential part of functio
     | ICont of IExpr
     ```]
 )
-An expression now starts as an `ITopExpr` ensuring that all top-level functions are defined at the start, and once a continuation `Cont` is reached only normal expressions adhering to $lambda^1$ occurs. Top-level functions will not be reference counted, as they will be globally available and should never be duplicated, dropped or reused. For the remainder of the paper when discussing Perceus and drop-guided reuse, implementations and specifics regarding top-level functions will be mostly left out.
+An expression now starts as an `ITopExpr` ensuring that all top-level functions are defined at the start, and once a continuation `Cont` is reached only normal expressions adhering to $lambda^1$ occurs. Top-level functions will not be reference counted, as they will be globally available and should never be duplicated, dropped or reused. 
+As a result of not reference counting top-level functions, a variable referencing a top-level function is treated differently than other variables, and will never be included as a free variable.
+
+ For the remainder of the paper when discussing Perceus and drop-guided reuse, implementations and specifics regarding top-level functions will be mostly left out. 
 
 == Example
 We will write examples in an F\# inspired syntax, but all examples can be parsed into an Expr type given above. A simple identity function :
