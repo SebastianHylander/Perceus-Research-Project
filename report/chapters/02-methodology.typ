@@ -136,19 +136,26 @@ From the examples in Lorenzen & Leijens paper, and the purpose of the normalizat
 
 
 = Reference Counting w. Perceus <sec:perceus>
-After the language have been normalized the next step is to insert the reference counting operations dup and drop. Reinking et al. introduced the Perceus algorithm to do this. By keeping track of variable ownership, the algorithm can drop a variable as soon as it is no longer used. We call a program _cycle-free_ if no heap object ever refers back to itself, either directly or through a chain of other objects. Given a cycle-free program the resulting output of Perceus is garbage-free, where only live references are retained.
+After the language have been normalized the next step is to insert the reference counting operations $"dup"$ and $"drop"$. Reinking et al. introduced the Perceus algorithm to do this. By keeping track of variable ownership, the algorithm can drop a variable as soon as it is no longer used. Given a _cycle-free_ program, meaning a program where no heap object ever refers back to itself either directly or through a chain of other objects, the resulting output of Perceus is garbage-free, where only live references are retained.
 
+The Percus paper introduced the linear resource calculus $lambda^1$ to formalize this. They use two environments: the borrowed environment $Delta$ and a linear environment $Gamma$ of owned variables, with which they defined syntax-directed rules that specificed the Perceus algorithm.  
 
-The Percus paper introduced the linear resource calculus $lambda^1$ to formalize this. They use 2 environments: the borrowed environment Δ and a linear environment Γ of owned variables, with which they defined syntax-directed rules that specificed the Perceus algorithm.  
+With the extra normalization step, Lorenzen & Leijen were able to simplify the Perceus algorithm and defined the $lambda^(1n)$ language. Specifically, they only split the owned environment $Gamma$ in the $"LET"$ rule, and not in the $"APP"$ and $"CON"$ rules, which made the language much simpler.
 
-With the extra normalization step, Lorenzen & Leijen were able to simplify the Perceus algorithm and defined the $lambda^(1n)$ language. Specifically, they only split the owned environment Γ in the let rule, and not in the app and con rules, which made the language much simpler.
-
-To easily reason about the implementation of $lambda^(1n)$ we defined a deterministic set of syntax-directed rules derived from (Fig. 6 of reuse paper).
+Lorenzen and Leijen only published logical derivation rules for $lambda^(1n)$ that where ambiguous in the derivation instead of the syntax-directed set of rules from the first paper. We decided to rewrite the rules for $lambda^(1n)$ as a syntax-directed set of rules inspired by the ones by Reinking et al.
 
 #figure(
   rect[#include "../figures/perceus-rules.typ"],
   caption: [Syntax-directed rules for $lambda^(1n)$]
 )<fig:syntax-directed-perceus>
+This syntax directed set of rules uphold the four invariants for every judgement:
++ $Delta inter Gamma$
++ $"fv"(e) subset.eq Delta union Gamma$
++ $Gamma subset.eq "fv"(e)$
++ Every variable has multiplicity at most one in $Delta$ and in $Gamma$
+These invariants are the same as in fig 8. of @perceus.  
+
+Recall that since top-level functions are not part of the Perceus analysis, and use of a top-level function is not considered a free variable, top-level functions used by an expression $e$ are not part of $"fv"(e)$.
 
 == Implementation
 Since the rules in @fig:syntax-directed-perceus are syntax-directed, we were able to apply each rule directly in our implementation and annotate them with their formal specification.  
@@ -157,7 +164,7 @@ We implement Perceus as a recursive function taking an IExpr and a context, and 
   kind: image,
   caption : [Implementation of the Perceus algorithm example],
   align(left)[
-    ```ml
+    ```fs
     let rec _perceus (e : IExpr) (ctx : Context) : IExpr = 
         match e with
         ...
@@ -239,7 +246,7 @@ The new representation of reuse variables allows us to explicitly make the check
 
 To make sure that these rules are still frame limited we maintain the invariance that for all judgements $S \u{22A9} e | R ~> e' | R'$ we have $R' subset.eq R$. This ensures that a reuse variable can never be propagated further back than its origin. This is especially important in $"RMATCH"$ as it allows us to drop all the unused reuse variables immediatly when entering a given branch, as well as $"RLET"$ as it allows us to pass $R'$ directly into the next evaluation of $e_2$ since $R'$ only consists of reuse variables that was already part of $R$ and have not been used by $e_1$. 
 
-Furthermore Lorenzen & Leijen mentioned that their implementation depended on the runtime evaluation to recognize $"drop r; C" overline("x")$ as a reuse opportunity. We have decided to assign a reuse token to a constructor if there exists a reuse variable mapping to a fitting heap size, as seen in $"RCON-REUSE"$. This is to seperate dropped reuse tokens from consumed reuse tokens. In Lorenzen & Leijens implementation the runtime evaluation patternmatches to find a potential reuse opportunity and only then verify that the heapsize fits for the new variable. In our implementation we only drop reuse tokens that are not used, and assign reuse tokens explicitly to a data constructor if they are going to be used to avoid this check on runtime.
+Furthermore Lorenzen & Leijen mentioned that their implementation depended on the runtime evaluation to recognize $"drop r; C" overline("x")$ as a reuse opportunity. We have decided to assign a reuse token to a constructor if there exists a reuse variable mapping to a fitting heap size, as seen in $"RCON-REUSE"$. This is to seperate dropped reuse tokens from consumed reuse tokens. In Lorenzen & Leijens implementation the runtime evaluation pattern-matches to find a potential reuse opportunity and only then verify that the heapsize fits for the new variable. In our implementation we only drop reuse tokens that are not used, and assign reuse tokens explicitly to a data constructor if they are going to be used to avoid this check on runtime.
 
 == Clarification and discussion of reuse rules
 \
